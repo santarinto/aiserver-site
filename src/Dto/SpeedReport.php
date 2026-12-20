@@ -31,6 +31,21 @@ final readonly class SpeedReport implements JsonSerializable
     }
 
     /**
+     * @return list<array{baseModel: string, models: list<SpeedModelRow>}>
+     */
+    public function modelGroups(): array
+    {
+        $groups = [];
+        foreach ($this->models as $row) {
+            $baseModel = $row->baseModelLabel();
+            $groups[$baseModel] ??= ['baseModel' => $baseModel, 'models' => []];
+            $groups[$baseModel]['models'][] = $row;
+        }
+
+        return array_values($groups);
+    }
+
+    /**
      * @return array{status: string, generated_at: string, filter: string, periods: list<string>, models: list<array{model: string, periods: array<string, array{decode_tps: ?float, requests: int, tokens: int}>}>, errors: list<array{source: string, code: ?string, message: string}>}
      */
     public function jsonSerialize(): array

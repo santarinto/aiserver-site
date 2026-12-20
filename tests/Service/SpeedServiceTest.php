@@ -295,6 +295,52 @@ final class SpeedServiceTest extends TestCase
         self::assertSame('Q8_0', $row->quant);
     }
 
+    public function testGroupsRowsByBaseModelWithoutMergingVersionsAndKeepsAllVariants(): void
+    {
+        $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
+        $repository = new FakeSpeedRepository(SpeedSamplesResult::ok([
+            $this->sample('chat_history', 'qwen4-chat-q4', 'web-chat', $now, 600, 400, 2.0, null, 'Q4_K_M'),
+            $this->sample('chat_history', 'qwen4-chat-original', 'web-chat', $now, 600, 300, 2.0, null, 'F16'),
+            $this->sample('chat_history', 'other-base', 'web-chat', $now, 600, 200, 2.0, null, 'Q8_0'),
+            $this->sample('chat_history', 'qwen4-chat-q8', 'web-chat', $now, 600, 100, 2.0, null, 'Q8_0'),
+        ]));
+        $metadata = new FakeModelMetadataProvider([
+            'qwen4-chat-q4' => new ModelMetadata('Qwen4-35B-A3B', 'Qwen4', 'Q4_K_M', 'llama-server', 35.0),
+            'qwen4-chat-original' => new ModelMetadata('Qwen4-35B-A3B', 'Qwen4', 'F16', 'llama-server', 35.0),
+            'qwen4-chat-q8' => new ModelMetadata('Qwen4-35B-A3B', 'Qwen4', 'Q8_0', 'llama-server', 35.0),
+            'other-base' => new ModelMetadata('Qwen3-Coder-Next', 'Qwen3', 'Q8_0', 'llama-server', 80.0),
+        ]);
+        $service = new SpeedService(
+            $repository,
+            new ClientClassifier(self::RULES),
+            new ArrayAdapter(),
+            new FakeBenchmarkProvider(),
+            new FakeModelParametersProvider(),
+            new EngineLabelResolver(),
+            $metadata,
+        );
+
+        $report = $service->report(SpeedFilter::Chat, $now);
+        $encoded = $report->jsonSerialize();
+        $groups = $report->modelGroups();
+
+        self::assertCount(2, $groups);
+        self::assertSame('Qwen4-35B-A3B', $groups[0]['baseModel']);
+        self::assertSame(['qwen4-chat-q4', 'qwen4-chat-original', 'qwen4-chat-q8'], array_map(
+            static fn ($row): string => $row->model,
+            $groups[0]['models'],
+        ));
+        self::assertSame(['Q4_K_M', 'Оригинал', 'Q8_0'], array_map(
+            static fn ($row): string => $row->quantLabel(),
+            $groups[0]['models'],
+        ));
+        self::assertSame('Qwen3-Coder-Next', $groups[1]['baseModel']);
+        self::assertCount(1, $groups[1]['models']);
+        self::assertCount(4, $encoded['models']);
+        self::assertSame('Qwen4-35B-A3B', $encoded['models'][0]['base_model']);
+        self::assertSame('Q4_K_M', $encoded['models'][0]['quant']);
+    }
+
     private function sample(
         string $source,
         string $model,
@@ -385,6 +431,20 @@ final class FakeModelMetadataProvider implements ModelMetadataProviderInterface
         $result = [];
         foreach ($models as $model) {
             $result[$model] = $this->metadata[$model] ?? null;
+        }
+
+        return $result;
+    }
+
+    public function findBaseModelsForModels(array $models): array
+    {
+        if ($this->fail) {
+            throw new \RuntimeException('metadata source is unavailable');
+        }
+
+        $result = [];
+        foreach ($models as $model) {
+            $result[$model] = $this->metadata[$model]?->name ?? $model;
         }
 
         return $result;

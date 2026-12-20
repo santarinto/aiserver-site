@@ -40,7 +40,7 @@ final class SpeedService
         $now = ($now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))
             ->setTimezone(new DateTimeZone('UTC'));
 
-        $cacheKey = 'inference_speed_v2_'.$filter->value;
+        $cacheKey = 'inference_speed_v3_'.$filter->value;
         $item = $this->cache->getItem($cacheKey);
         if ($item->isHit()) {
             $cached = $item->get();
@@ -191,6 +191,12 @@ final class SpeedService
             $metadata = [];
         }
 
+        try {
+            $baseModels = $this->metadata->findBaseModelsForModels($modelNames);
+        } catch (Throwable) {
+            $baseModels = [];
+        }
+
         $rows = [];
         foreach ($models as $item) {
             $counts = $engineCounts[$item['model']] ?? [];
@@ -203,6 +209,11 @@ final class SpeedService
                 $quant = $this->resolveQuant($this->dominantQuant($quantCounts[$item['model']] ?? []));
             }
 
+            $baseModel = $baseModels[$item['model']] ?? null;
+            if (null === $baseModel || '' === trim($baseModel)) {
+                $baseModel = $item['model'];
+            }
+
             $rows[] = new SpeedModelRow(
                 $item['model'],
                 $item['periods'],
@@ -210,6 +221,7 @@ final class SpeedService
                 $parameters[$item['model']] ?? null,
                 $this->engines->label($rawEngine),
                 $quant,
+                $baseModel,
             );
         }
 

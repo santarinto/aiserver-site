@@ -16,12 +16,18 @@ final readonly class SpeedModelRow implements JsonSerializable
         public ?float $parametersB = null,
         public ?string $engine = null,
         public ?string $quant = null,
+        public ?string $baseModel = null,
     ) {
     }
 
     public function quantLabel(): string
     {
         return $this->quant ?? 'Не указан';
+    }
+
+    public function baseModelLabel(): string
+    {
+        return $this->baseModel ?? $this->model;
     }
 
     public function formattedParameters(): string
@@ -39,7 +45,7 @@ final readonly class SpeedModelRow implements JsonSerializable
     }
 
     /**
-     * @return array{model: string, quant: ?string, engine: ?string, parameters_b: ?float, periods: array<string, array{decode_tps: ?float, requests: int, tokens: int}>, benchmark: ?array{decode_tps: float, context: string, prompt_tokens: ?int}}
+     * @return array{model: string, base_model: string, quant: ?string, engine: ?string, parameters_b: ?float, periods: array<string, array{decode_tps: ?float, requests: int, tokens: int}>, benchmark: ?array{decode_tps: float, context: string, prompt_tokens: ?int}}
      */
     public function jsonSerialize(): array
     {
@@ -50,6 +56,7 @@ final readonly class SpeedModelRow implements JsonSerializable
 
         return [
             'model' => $this->model,
+            'base_model' => $this->baseModelLabel(),
             'quant' => $this->quant,
             'engine' => $this->engine,
             'parameters_b' => $this->parametersB,
@@ -77,6 +84,7 @@ final readonly class SpeedModelRow implements JsonSerializable
         $parametersB = $data['parameters_b'] ?? null;
         $engine = $data['engine'] ?? null;
         $quant = $data['quant'] ?? null;
+        $baseModel = $data['base_model'] ?? null;
 
         return new self(
             (string) ($data['model'] ?? ''),
@@ -85,6 +93,7 @@ final readonly class SpeedModelRow implements JsonSerializable
             is_numeric($parametersB) ? (float) $parametersB : null,
             is_string($engine) && '' !== trim($engine) ? $engine : null,
             is_string($quant) && '' !== trim($quant) ? $quant : null,
+            is_string($baseModel) && '' !== trim($baseModel) ? $baseModel : null,
         );
     }
 }

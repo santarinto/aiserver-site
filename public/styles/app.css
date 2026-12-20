@@ -315,6 +315,15 @@ a {
     font-weight: 600;
 }
 
+.speed-table tbody tr.model-group th {
+    padding: 0.65rem 1rem;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    text-align: left;
+}
+
 .speed-value {
     font-weight: 600;
 }
