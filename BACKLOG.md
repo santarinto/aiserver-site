@@ -48,7 +48,7 @@
   `.env.example`, PHPUnit, базовый layout. Без БД/ORM на старте.
   *Готово, когда:* `composer install && composer test` проходят, есть
   приветственная страница и `/healthz`.
-- [ ] **SITE-02. Внутренний контракт снимка.** Типизированные DTO и
+- [x] **SITE-02. Внутренний контракт снимка.** Типизированные DTO и
   JSON-эндпоинт `GET /api/dashboard/snapshot` (или набор `/api/...`): единая
   форма для блоков, `status: ok|degraded|unknown|stale`, `fetched_at`,
   `errors[]`. Null-семантика зафиксирована тестами.
