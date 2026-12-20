@@ -20,8 +20,8 @@ final class HardwareServiceTest extends TestCase
         $service = $this->service(
             $this->statusFixture(),
             [
-                new GpuProcess('/home/user/work/run/engine_pr43', 14646),
-                new GpuProcess('/home/user/work/run/engine_pr43', 15094),
+                new GpuProcess('/opt/work/run/engine_pr43', 14646),
+                new GpuProcess('/opt/work/run/engine_pr43', 15094),
                 new GpuProcess('/usr/bin/llama-server', 512),
             ],
         );
@@ -39,7 +39,7 @@ final class HardwareServiceTest extends TestCase
         self::assertSame('engine_pr43', $summary->largestName);
         self::assertSame(29740.0, $summary->largestUsedMiB);
         self::assertSame('29.0 ГиБ', $summary->formattedLargestUsed());
-        self::assertStringNotContainsString('/home/', $summary->largestName);
+        self::assertStringNotContainsString('/', $summary->largestName);
     }
 
     public function testFallsBackToMainModelWithoutProcessData(): void
