@@ -19,6 +19,8 @@ final class InferenceSpeedControllerTest extends WebTestCase
         self::assertSelectorExists('section.speed-section[aria-labelledby="speed-chat-title"]');
         self::assertSelectorTextSame('#speed-agent-title', 'Агентская разработка');
         self::assertSelectorTextSame('#speed-chat-title', 'Чат');
+        self::assertSelectorExists('.server-status--unknown');
+        self::assertSelectorTextContains('.server-status__label', 'Статус неизвестен');
         self::assertSelectorNotExists('nav.filters');
         self::assertStringContainsString('Нет данных: источник временно недоступен.', (string) $client->getResponse()->getContent());
     }

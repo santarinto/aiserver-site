@@ -4,6 +4,13 @@
 
 {% block body %}
     <div class="page page--wide">
+        <div class="server-status server-status--{{ server_status.state }}" role="status">
+            <span class="server-status__label">{{ server_status.label }}</span>
+            {% if server_status.detail is not empty %}
+                <span class="server-status__detail">{{ server_status.detail }}</span>
+            {% endif %}
+        </div>
+
         <header class="page__header">
             <p class="eyebrow">self-hosted inference</p>
             <h1>Скорость инференса</h1>

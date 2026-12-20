@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Dto\SpeedFilter;
 use App\Dto\SpeedReport;
+use App\Service\ServerStatusService;
 use App\Service\SpeedService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -15,6 +16,7 @@ final class InferenceSpeedController extends AbstractController
 {
     public function __construct(
         private readonly SpeedService $speedService,
+        private readonly ServerStatusService $serverStatusService,
     ) {
     }
 
@@ -22,6 +24,7 @@ final class InferenceSpeedController extends AbstractController
     public function page(): Response
     {
         return $this->render('speed/index.html.twig', [
+            'server_status' => $this->serverStatusService->current(),
             'tables' => [
                 [
                     'key' => 'agent',
