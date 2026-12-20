@@ -6,6 +6,40 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class InferenceSpeedControllerTest extends WebTestCase
 {
+    public function testSpeedPageRendersOnRoot(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/');
+
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('Content-Type', 'text/html; charset=UTF-8');
+        self::assertSelectorTextContains('h1', 'Скорость инференса');
+        self::assertSelectorExists('link[rel="stylesheet"][href="/styles/app.css"]');
+        self::assertSelectorExists('nav.filters a[href="/?filter=all"]');
+        self::assertSelectorExists('nav.filters a[href="/?filter=agent"]');
+        self::assertSelectorExists('nav.filters a[href="/?filter=chat"]');
+        self::assertStringContainsString('Нет данных: источник временно недоступен.', (string) $client->getResponse()->getContent());
+    }
+
+    public function testSpeedPageAcceptsFilterQuery(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/?filter=chat');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('nav.filters a[href="/?filter=chat"][aria-current="page"]');
+        self::assertSelectorTextContains('h1', 'Скорость инференса');
+    }
+
+    public function testSpeedPageFallsBackToAllForUnknownFilter(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/?filter=unknown');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('nav.filters a[href="/?filter=all"][aria-current="page"]');
+    }
+
     public function testApiReturnsErrorReportWhenClickHouseIsNotConfigured(): void
     {
         $client = static::createClient();

@@ -1,0 +1,73 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Скорость инференса — aiserver-site{% endblock %}
+
+{% block body %}
+    <div class="page page--wide">
+        <header class="page__header">
+            <p class="eyebrow">self-hosted inference</p>
+            <h1>Скорость инференса</h1>
+            <p class="lead">Средняя скорость декодирования по моделям, взвешенная по сгенерированным токенам.</p>
+        </header>
+
+        <main>
+            <div class="toolbar">
+                <nav class="filters" aria-label="Фильтр запросов">
+                    <a class="filter{% if report.filter.value == 'all' %} filter--active{% endif %}" href="{{ path('app_home', {filter: 'all'}) }}"{% if report.filter.value == 'all' %} aria-current="page"{% endif %}>Всё</a>
+                    <a class="filter{% if report.filter.value == 'agent' %} filter--active{% endif %}" href="{{ path('app_home', {filter: 'agent'}) }}"{% if report.filter.value == 'agent' %} aria-current="page"{% endif %}>Агентская разработка</a>
+                    <a class="filter{% if report.filter.value == 'chat' %} filter--active{% endif %}" href="{{ path('app_home', {filter: 'chat'}) }}"{% if report.filter.value == 'chat' %} aria-current="page"{% endif %}>Чат</a>
+                </nav>
+                <p class="generated-at">Расчёт: {{ report.generatedAtMoscow() }} МСК</p>
+            </div>
+
+            {% if not report.ok %}
+                <p class="notice notice--error" role="status">Нет данных: источник временно недоступен.</p>
+            {% elseif report.models is empty %}
+                <p class="notice" role="status">За выбранный фильтр нет данных.</p>
+            {% else %}
+                <div class="table-wrap">
+                    <table class="speed-table">
+                        <caption>Средняя скорость декодирования в tok/s; рядом — число учтённых запросов. Время расчёта — МСК.</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Модель</th>
+                                {% for period in periods %}
+                                    <th scope="col">{{ period_labels[period] }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in report.models %}
+                                <tr>
+                                    <th scope="row">{{ row.model }}</th>
+                                    {% for period in periods %}
+                                        {% set stats = row.periods[period] %}
+                                        <td data-label="{{ period_labels[period] }}">
+                                            {% if stats.decodeTps is not null %}
+                                                <span class="speed-value">{{ stats.decodeTps|number_format(1, '.', ' ') }}</span>
+                                                <span class="speed-unit">tok/s</span>
+                                                <span class="speed-requests">{{ stats.requests }} запр.</span>
+                                            {% else %}
+                                                <span class="muted">—</span>
+                                            {% endif %}
+                                        </td>
+                                    {% endfor %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% endif %}
+
+            <p class="note">
+                «Всё» — агентская разработка и чат; синтетические замеры и служебные проверки исключены.
+                «Чат» — запросы через чатовый гейт; «Агентская разработка» — рабочий агентский трафик.
+                Окна скользящие: 1 час, 24 часа, 30 дней, всё время.
+            </p>
+        </main>
+
+        <footer class="page__footer">
+            <p>aiserver-site · read-only</p>
+        </footer>
+    </div>
+{% endblock %}
