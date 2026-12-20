@@ -4,6 +4,34 @@
 
 {% block body %}
     <div class="page page--wide">
+        <dl class="hardware-header" aria-label="Оборудование и VRAM">
+            <div class="hardware-header__item">
+                <dt>GPU</dt>
+                <dd>{{ hardware.gpusLabel ?? '—' }}</dd>
+            </div>
+            <div class="hardware-header__item">
+                <dt>VRAM</dt>
+                <dd>
+                    {% if hardware.hasVram() %}
+                        занято {{ hardware.formattedUsed() }} из {{ hardware.formattedTotal() }},
+                        свободно {{ hardware.formattedFree() }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </dd>
+            </div>
+            <div class="hardware-header__item">
+                <dt>В VRAM сейчас</dt>
+                <dd>
+                    {% if hardware.largestName is not null %}
+                        {{ hardware.largestName }}{% if hardware.largestUsedMiB is not null %} — {{ hardware.formattedLargestUsed() }}{% endif %}
+                    {% else %}
+                        —
+                    {% endif %}
+                </dd>
+            </div>
+        </dl>
+
         <div class="server-status server-status--{{ server_status.state }}" role="status">
             <span class="server-status__label">{{ server_status.label }}</span>
             {% if server_status.detail is not empty %}

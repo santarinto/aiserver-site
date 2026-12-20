@@ -21,6 +21,10 @@ final class InferenceSpeedControllerTest extends WebTestCase
         self::assertSelectorTextSame('#speed-chat-title', 'Чат');
         self::assertSelectorExists('.server-status--unknown');
         self::assertSelectorTextContains('.server-status__label', 'Статус неизвестен');
+        self::assertSelectorExists('dl.hardware-header');
+        self::assertSelectorTextContains('dl.hardware-header dt', 'GPU');
+        self::assertSelectorTextContains('dl.hardware-header', 'VRAM');
+        self::assertSelectorTextContains('dl.hardware-header', 'В VRAM сейчас');
         self::assertSelectorNotExists('nav.filters');
         self::assertStringContainsString('Нет данных: источник временно недоступен.', (string) $client->getResponse()->getContent());
     }
