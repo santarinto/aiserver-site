@@ -1,0 +1,102 @@
+{
+  "status": "degraded",
+  "backends": {
+    "vision": {
+      "state": "loading",
+      "unit": "llama-vision",
+      "host": "127.0.0.1",
+      "model": "Qwen3VL-30B-A3B-Instruct-Q4_K_M.gguf",
+      "ctx": "32768",
+      "resident": false,
+      "accel": null
+    },
+    "chat": {
+      "state": "failed",
+      "unit": "qwen4-fast",
+      "host": "127.0.0.1",
+      "model": "qwen4-fast-sm75",
+      "ctx": "65536",
+      "resident": true,
+      "accel": null
+    },
+    "rerank": {
+      "state": "sleeping",
+      "unit": "llama-rerank",
+      "host": "127.0.0.1",
+      "model": "bge-reranker-v2-m3-Q8_0.gguf",
+      "ctx": "8192",
+      "resident": false,
+      "accel": null
+    },
+    "embed": {
+      "state": "sleeping",
+      "unit": "llama-embed",
+      "host": "127.0.0.1",
+      "model": "bge-m3-Q8_0.gguf",
+      "ctx": "8192",
+      "resident": false,
+      "accel": null
+    },
+    "humanize": {
+      "state": "sleeping",
+      "unit": "llama-humanizer",
+      "host": "127.0.0.1",
+      "model": "humanizer-12b-Q6_K.gguf",
+      "ctx": "8192",
+      "resident": false,
+      "accel": null
+    }
+  },
+  "storage": {
+    "sqlite": {
+      "state": "ready"
+    },
+    "redis": {
+      "state": "degraded"
+    },
+    "clickhouse": {
+      "state": "down"
+    },
+    "postgres": {
+      "state": "ready"
+    }
+  },
+  "vram": {
+    "total_mib": null,
+    "used_mib": null,
+    "spilled_mib": 0,
+    "largest_free_mib": 23040,
+    "free_across_gpus_mib": 25861,
+    "largest_free_index": 1,
+    "gpus": [
+      {
+        "index": 0,
+        "total_mib": 23040,
+        "used_mib": 20219,
+        "spilled_mib": 0,
+        "temp_c": null,
+        "throttle": []
+      },
+      {
+        "index": 1,
+        "total_mib": 23040,
+        "used_mib": 0,
+        "spilled_mib": 0,
+        "temp_c": null,
+        "throttle": [
+          "gpu_idle"
+        ]
+      }
+    ]
+  },
+  "ram": {
+    "total_mib": 322314,
+    "available_mib": 294115,
+    "used_mib": 28199
+  },
+  "ctl": {
+    "url": "http://127.0.0.1:8090",
+    "reachable_from_service": true
+  },
+  "queue_depth": 3
+}

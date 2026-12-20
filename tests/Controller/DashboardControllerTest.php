@@ -27,17 +27,25 @@ final class DashboardControllerTest extends WebTestCase
         self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', $payload['generated_at']);
         self::assertSame('unknown', $payload['status']);
         self::assertSame(
-            ['engine', 'gpus', 'roles', 'queue', 'benchmarks', 'stats', 'hardware'],
+            ['engine', 'benchmarks', 'health', 'status', 'stats', 'hardware'],
             array_keys($payload['blocks']),
         );
 
-        foreach ($payload['blocks'] as $block) {
+        foreach ($payload['blocks'] as $name => $block) {
             self::assertSame(['status', 'fetched_at', 'errors', 'data'], array_keys($block));
-            self::assertSame('unknown', $block['status']);
-            self::assertNull($block['fetched_at']);
-            self::assertSame([], $block['errors']);
-            self::assertNull($block['data']);
+            self::assertSame('unknown', $block['status'], $name);
+            self::assertNull($block['fetched_at'], $name);
+            self::assertNull($block['data'], $name);
+            self::assertIsArray($block['errors'], $name);
         }
+
+        foreach (['engine', 'benchmarks', 'health', 'status'] as $name) {
+            self::assertCount(1, $payload['blocks'][$name]['errors'], $name);
+            self::assertSame('unavailable', $payload['blocks'][$name]['errors'][0]['code'], $name);
+        }
+
+        self::assertSame([], $payload['blocks']['stats']['errors']);
+        self::assertSame([], $payload['blocks']['hardware']['errors']);
     }
 
     public function testSnapshotEndpointIsReadOnly(): void

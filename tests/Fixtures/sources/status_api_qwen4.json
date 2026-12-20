@@ -1,0 +1,26 @@
+{
+  "model": "qwen4-fast-sm75",
+  "model_label": "qwen4-fast-sm75",
+  "version": "custom (qwen4_fast_iq_sm75)",
+  "quant": null,
+  "context": 65536,
+  "uptime_s": 8384.9,
+  "tok_s": 144.6,
+  "prefill_tok_s": 1690.3,
+  "vram": [
+    {
+      "gpu": "0",
+      "name": "Quadro RTX 6000",
+      "used_mib": 20219.0,
+      "total_mib": 23040.0
+    },
+    {
+      "gpu": "1",
+      "name": "Quadro RTX 6000",
+      "used_mib": 0.0,
+      "total_mib": 23040.0
+    }
+  ],
+  "engine_ok": true,
+  "gpu_ok": true
+}

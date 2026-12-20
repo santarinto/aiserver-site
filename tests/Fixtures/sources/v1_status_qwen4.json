@@ -1,0 +1,512 @@
+{
+  "capabilities": [
+    {
+      "method": "GET",
+      "path": "/ai/v1/models",
+      "auth": true,
+      "summary": "Каталог текущего резидента (qwen4-fast-sm75) для OpenCode: у каждой модели limit.context и limit.output."
+    },
+    {
+      "method": "POST",
+      "path": "/ai/v1/chat/completions",
+      "auth": true,
+      "summary": "OpenAI-чат резидента qwen4-fast-sm75: стрим без буфера, холодный старт в бюджете ожидания, дефолт reasoning_effort low, явный effort клиента не переписывается."
+    },
+    {
+      "method": "POST",
+      "path": "/ai/v1/messages",
+      "auth": true,
+      "summary": "Anthropic Messages резидента qwen4-fast-sm75 через тот же шлюз; серверные tools не добавляются."
+    },
+    {
+      "method": "POST",
+      "path": "/ai/v1/messages/count_tokens",
+      "auth": true,
+      "summary": "Подсчёт токенов резидента (/v1/messages/count_tokens для qwen4, /api/tokens для Maya), ответ в форме Anthropic input_tokens."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/auth/check",
+      "auth": true,
+      "summary": "Проверка Bearer без обращения к моделям и хранилищам: 204 при действующем токене, 401 иначе. Используется nginx для AI-шлюза."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/health",
+      "auth": false,
+      "summary": "Жив ли сервис: состояние юнитов моделей, хранилищ, VRAM и хоста. Резидент чата qwen4-fast-sm75 берётся из его /health и не зависит от llama-ctl; idle-unload Maya остаётся ok. Отвечает на «примешь ли ты задание», а не на «что ты умеешь»."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ready",
+      "auth": false,
+      "summary": "Готов ли сервис принять работу прямо сейчас (LM-417): 200 ready, а под глобальным окном обслуживания — 503 с Retry-After и самим окном в теле. Пара к /v1/health: health остаётся 200 и описывает, ready отказывает кодом — для балансировщика и клиента, решающего «стучаться ли». Без токена."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/inference/capabilities",
+      "auth": true,
+      "summary": "Фактическая модель резидента (qwen4-fast-sm75 / Maya), контекст и клиентский выходной бюджет, известные возможности и свежесть. Только чтение, Bearer."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/status",
+      "auth": true,
+      "summary": "Что умею, на чём считаю и насколько занят: ручки, модели с квантом и sha, глубина очереди, замеренные тайминги, лимиты."
+    },
+    {
+      "method": "GET",
+      "path": "/status/api",
+      "auth": false,
+      "summary": "Живой статус резидента для страницы на корне панели: модель, контекст, аптайм, tok/s из telemetry qwen4 (или :8080/metrics) и VRAM с gpu-exporter. Без токена, отвечает только адресам LAN. Квант в теле — null."
+    },
+    {
+      "method": "GET",
+      "path": "/bench/api",
+      "auth": false,
+      "summary": "Замеры схемы bench: одна строка на модель, окно промпта и бинарь. Без токена, отвечает только адресам LAN. Строки лестницы контекста и прогонов качества в выдачу не входят."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/roles/models",
+      "auth": true,
+      "summary": "Модельные роли с юнитом за каждой, текущей моделью (квант, sha, если уже считан) и кандидатами на переключение: available — без force, unverified — с ним. Роли одного юнита делят модель — shared_with."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/roles/{role}/model",
+      "auth": true,
+      "summary": "Сменить модель роли на запись каталога (slug). Одна модель на юнит: если юнит держит и другие роли, нужен shared=true. Юнит должен брать модель из каталога, иначе 409. 202 — юнит остановлен и прогревается, ход в /v1/status; 200 — уже стоит эта модель. Вызывающего называет client (токен общий)."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/roles/{role}/restart",
+      "auth": true,
+      "summary": "Перезапустить юнит роли без смены модели: остановка через llama-ctl и прогрев одним запросом. Юнит с другими ролями — shared=true; генерирующий бэкенд — 409 с Retry-After, force прерывает. 202 — ход в /v1/status. Вызывающего называет client."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/roles/chat/maintenance",
+      "auth": true,
+      "summary": "Открыть окно обслуживания юнита чата до until (не дальше 2 ч) с причиной reason, повторный PUT заменяет окно. Пока открыто, /v1/chat и /context?exact=true получают 503 с Retry-After, а задания извлечения (все текстовые режимы) ждут закрытия. Идущие запросы не отменяются — их число in_flight. Видно в /v1/status, закрывается само по сроку, переживает рестарт. Вызывающего называет client, вызов ложится в /v1/roles/history."
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/roles/chat/maintenance",
+      "auth": true,
+      "summary": "Закрыть окно обслуживания юнита чата сейчас. Идемпотентно: closed — закрытое окно, null — открытого не было. Ждущие задания идут дальше сразу. Вызывающего называет client."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/maintenance",
+      "auth": true,
+      "summary": "Открыть окно обслуживания ВСЕГО сервиса (LM-417) до until (не дальше 2 ч), повторный PUT заменяет окно. Пока открыто, все входы к моделям отвечают 503 с Retry-After: чат, OCR/извлечение, картинки, пиксель, humanize, embeddings, rerank, шлюз /ai. Чтение без модели (health, status, каталог, истории, готовые задания), диалоги и сами ручки окна остаются. Идущие запросы не отменяются — их число in_flight. Видно в /v1/status и /v1/health, переживает рестарт."
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/maintenance",
+      "auth": true,
+      "summary": "Закрыть окно обслуживания сервиса сейчас (LM-417). Идемпотентно: closed — закрытое окно, null — открытого не было. Вызывающего называет client."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/roles/history",
+      "auth": true,
+      "summary": "Журнал смен модели и перезапусков ролей: кто, что было до и после, исход (ready, failed, timeout, refused, unchanged) и замеры — остановка, время до ready, VRAM по картам до и после, запросы в полёте. Отказы тоже. Фильтры role, client; limit/offset."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/catalog/models",
+      "auth": true,
+      "summary": "Каталог моделей сервиса (PostgreSQL) страницами по slug: короткая строка на модель — имя, семейство, квант, модальность, параметры, размер, окно, VRAM, статус, теги. Фильтры tag, modality, status, family (точное совпадение, через И). Это не список кандидатов роли — тот в /v1/roles/models."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/catalog/models/{slug}",
+      "auth": true,
+      "summary": "Карточка модели из каталога: все поля, теги, замеры скорости (новые сверху) и компаньоны в обе стороны — companion_of (кому служит mmproj) и companions (кто служит ей). 404 на неизвестный slug."
+    },
+    {
+      "method": "GET",
+      "path": "/activity",
+      "auth": false,
+      "summary": "SSE-фид жизненного цикла генераций для экрана состояния (-vvv): запрос начался / токены генерятся / завершён, с клиентом, ролью, моделью и токенами. Только loopback — не для потребителей: nginx этот путь не проксирует, а текст рассуждений уезжает в фид лишь для клиентов из конфигурации, чужой видит одни метаданные."
+    },
+    {
+      "method": "GET",
+      "path": "/metrics",
+      "auth": false,
+      "summary": "Счётчики приложения текстом Prometheus (вызовы и страницы саммари досок, классы ошибок, hit/miss кеша, латентность). Только loopback, как /activity: вынос в nginx и таргет Prometheus — акты хостовой стороны, не контракта."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/ocr",
+      "auth": true,
+      "summary": "Распознать картинку или PDF. Отвечает 201 с job_id, работа идёт в очереди; текст забирается из GET /v1/documents/{job_id}."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/images",
+      "auth": true,
+      "summary": "Сгенерировать картинку по тексту (Qwen-Image-2.1, кириллица включая надписи внутри картинки). Отвечает 201 с job_id; состояние и результат — GET /v1/images/{job_id}, готовый PNG — по ссылке из результата. Карта одна: генерации идут по очереди, 1024x1024 стоит ~8 минут."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/images/{job_id}",
+      "auth": true,
+      "summary": "Состояние генерации с long-poll через ?wait=N (до 60 с) — та же форма Job, что у /v1/documents/{job_id}, но позиция в очереди считается по одиночному слоту генерации."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/images/{job_id}/file",
+      "auth": true,
+      "summary": "Готовый PNG генерации; до статуса done и у упавших заданий отвечает 404."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/images/{job_id}/file/{index}",
+      "auth": true,
+      "summary": "PNG кандидата по индексу из images[] результата (LM-331, вариации n>1 одним заказом); до done, у упавших и вне диапазона — 404."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/pixel",
+      "auth": true,
+      "summary": "Снаружи POST заблокирован: дверь отвечает 503 (решение 12.12.2026, v1 уступает /v2/pixel), чтение старых результатов остаётся. Пиксельные иконки для игр (LM-201, FLUX.1-dev): вход — профиль дизайна (приезжает с каждым запросом), промт предмета, source_px (16..512 при lcm(source_px, 16) ≤ 1024, иначе 422 с ближайшими допустимыми; холст по умолчанию — 512 у 32, 768 у 48, у остальных наименьшее кратное lcm не меньше 512; даунскейл до source_px — у потребителя), n кандидатов (1..8), seed; кандидат i сеется seed+i, тот же вход даёт те же картинки. Отвечает 201 с job_id; результат несёт список путей по кандидату. Генерация делит единственную карту с чат-конвейером через GPU-lease llama-ctl: задание может ждать чужой роли, а вытесненное посреди падает с fault=service и безопасно перепосылается с тем же seed. exclusive=true (LM-298): аренда не отдаётся другим ролям до конца сэмплинга — только клиентам из списка llama-ctl, с потолком длительности; иначе 403/422/503 до создания задания. background=transparent (LM-264): после отпуска карты фон вырезается на CPU (BiRefNet birefnet-general), кандидат становится RGBA с альфой 0/255, постоянной в блоке side/source_px; нет модели на хосте — 503 до создания задания; пустая маска кандидата — задание failed с fault=request и советом другой модели, а не прозрачный done. base + region + strength (LM-313): вариант готового кадра — перерисовывается только region (расширенный до сетки пикселей спрайта), вне него кадр байт-в-байт base; base не найден — 404, не done — 409, файл уже удалён — 410."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pixel/{job_id}",
+      "auth": true,
+      "summary": "Состояние пиксельной генерации с long-poll через ?wait=N — та же форма Job; позиция в очереди считается по слоту роли pixel."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pixel/{job_id}/file/{index}",
+      "auth": true,
+      "summary": "PNG кандидата по индексу из result.images; до done и вне индексов отвечает 404."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pixel/history",
+      "auth": true,
+      "summary": "История пиксель-генераций страницами, новые сверху, фильтр по client (токен обязателен): запрос целиком — профиль, промт предмета, source_px, n, seed — плюс пути и sha256 каждого отданного файла, версия модели и исход джобы. Детерминизм делает строку рецептом: те же поля на том же билде воспроизводят PNG байт-в-байт и после того, как сами файлы ушли по политике очистки."
+    },
+    {
+      "method": "POST",
+      "path": "/v2/pixel",
+      "auth": true,
+      "summary": "Тот же запрос, что /v1/pixel, плюс выбор вырезания фона при background=transparent (LM-296): matting_model (lucida по умолчанию или anime-seg — модель для персонажей: на предмете маска бывает пустой, failed с советом взять lucida) и alpha (block — альфа 0/255 по блоку side/source_px, как в v1, по умолчанию; soft — мягкая маска модели 0..255). Перечни закрыты, вне перечня — 422 с допустимыми; любое из полей при background=opaque — 422; нет файла модели на хосте — 503 до создания задания. Ответ — тот же Job, задание живёт под /v1/pixel/{job_id}, /file/{index} и /v1/pixel/history. exclusive — как у v1."
+    },
+    {
+      "method": "GET",
+      "path": "/v2/pixel/matting",
+      "auth": true,
+      "summary": "Модели вырезания фона и режимы альфы /v2/pixel с умолчаниями: slug, имя, комментарий, размер файла на этом хосте (size_mb, null без файла) и available — есть ли файл."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/documents",
+      "auth": true,
+      "summary": "То же задание, но с извлечением по вашей JSON-схеме (form-поле schema). Без схемы ведёт себя как /v1/ocr."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/documents",
+      "auth": true,
+      "summary": "Очередь и недавние задания: фильтр по client и статусу, страницами."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/documents/{job_id}",
+      "auth": true,
+      "summary": "Состояние и результат задания. ?wait=N (до 60 c) держит ответ до завершения — дешевле цикла опроса."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chat",
+      "auth": false,
+      "summary": "Диалог с локальной моделью. Ручка работы, открытая без токена (LM-65). Поддерживает tools/tool_choice: ход с вызовом приходит как tool_calls + finish_reason (LM-160). У модели может быть серверный конфиг (LM-326): системный промт сервиса и свои инструменты (sql_select), которые сервис исполняет сам внутри хода. У думающих сборок рассуждение приезжает отдельным полем reasoning_content — целиком, условным ключом: нет ключа = модель не рассуждала (LM-196)."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/humanize",
+      "auth": false,
+      "summary": "Рерайт ИИ-черновика «под человека» (humanizer-12b). ТОЛЬКО английский и китайский — русский модель не обучена, и кириллический черновик (>10% букв) отвергается 422 до пробуждения модели. Необязательное lang (en | zh) объявляет язык черновика: иное значение — 422 на валидации, а кириллицу заявка не отменяет. Один черновик за вызов, сэмплинг зафиксирован карточкой модели, окно 8192 токенов на инструкцию+черновик+результат. Каждый вызов журналируется в ClickHouse (humanize_history: роль, модель, черновик, рассуждения, результат, время — целиком, без обрезки). Открыта без токена решением /v1/chat.",
+      "languages": [
+        "en",
+        "zh"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/v1/humanize/history",
+      "auth": true,
+      "summary": "Страница истории обработок humanize, новые сверху: черновик, рассуждения, результат, модель и время — целиком. Фильтр client, токен обязателен (контент чужих потребителей)."
+    },
+    {
+      "method": "GET",
+      "path": "/support/tracker/{project}/board/backlog/summary",
+      "auth": false,
+      "summary": "Саммари открытого бэклога чужой доски трекера (LM-199, LM-231): доску читает из support.local страницами до limit, саммари берёт готовые у трекера (его summary(body)), кеш по проекту сверяется с bodyHash трекера. Ответ всегда 200 при прочитанной доске — частичный: что не успело за бюджет 40 с, уходит с summary=null, more=true — доска длиннее rows. client обязателен (журнал). Открыта без токена решением /v1/chat."
+    },
+    {
+      "method": "GET",
+      "path": "/support/tracker/{project}/board/backlog/summary/history",
+      "auth": true,
+      "summary": "Страница журнала вызовов саммари досок, новые сверху: проект, клиент, строки/кеш/свежие/оставшиеся, латентность, страницы саммари (batches), ошибка. Токен обязателен, как у остальных историй."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/rerank",
+      "auth": true,
+      "summary": "Переупорядочить найденное кросс-энкодером bge-reranker-v2-m3. Потолок кандидатов в limits.rerank_max_documents."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/embeddings",
+      "auth": true,
+      "summary": "Векторы bge-m3. Считает на процессоре, карту не занимает."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/conversations",
+      "auth": true,
+      "summary": "Завести диалог. Заголовок необязателен — возьмётся из первого сообщения."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/conversations",
+      "auth": true,
+      "summary": "Список диалогов, фильтр по client и archived (false по умолчанию — без архивных, true — только архивные, all — все), страницами."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/conversations/{conversation_id}",
+      "auth": true,
+      "summary": "Диалог целиком без сообщений: заголовок, клиент, счётчик, archived_at (LM-233)."
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/conversations/{conversation_id}",
+      "auth": true,
+      "summary": "Переименовать диалог (title) и/или убрать в архив и вернуть (archived: true|false). updated_at не двигается."
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/conversations/{conversation_id}",
+      "auth": true,
+      "summary": "Удалить диалог вместе с сообщениями, архивный тоже."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/conversations/{conversation_id}/messages",
+      "auth": true,
+      "summary": "Сообщения диалога, страницами. У ответа модели — рассуждение (reasoning_content), usage и model_version (LM-227)."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/conversations/{conversation_id}/context",
+      "auth": true,
+      "summary": "Что уедет в модель следующим запросом и какую долю окна это займёт. Ничего не обрезает — показывает."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ocr/history",
+      "auth": true,
+      "summary": "Журнал распознаваний: метаданные, версия модели, латентность, исход. Текста здесь нет — он в задании."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ocr/history/{job_id}",
+      "auth": true,
+      "summary": "Одна запись журнала распознаваний по job_id."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/chat/history",
+      "auth": true,
+      "summary": "Журнал диалоговых вызовов: модель, токены, латентность, обрезанный текст; рассуждение — отдельным полем reasoning_content со своим порогом усечения и reasoning_content_len (LM-196); conversation_id связывает запись с диалогом (LM-227)."
+    }
+  ],
+  "models": {
+    "vision": {
+      "name": "Qwen3VL-30B-A3B-Instruct",
+      "quant": "Q4_K_M",
+      "sha256": null,
+      "path": "/models/Qwen3VL-30B-A3B-Instruct-Q4_K_M.gguf",
+      "state": "sleeping",
+      "warm": false,
+      "resident": false,
+      "unit": "llama-vision",
+      "ctx": "32768",
+      "mmproj": {
+        "name": "mmproj-Qwen3VL-30B-A3B-Instruct",
+        "quant": "Q8_0",
+        "sha256": null,
+        "path": "/models/mmproj-Qwen3VL-30B-A3B-Instruct-Q8_0.gguf"
+      },
+      "reasoning": null,
+      "cards": [
+        1
+      ],
+      "load": null,
+      "typical_ready_s": null,
+      "samples": 0
+    },
+    "chat": {
+      "name": "qwen4_ud_iq4xs.q4iq",
+      "quant": null,
+      "sha256": "a2d33a36cbafb7a7fc976e791622df6212c0ec713a7e38b07f48347726998633",
+      "path": "/models/qwen4_ud_iq4xs.q4iq",
+      "state": "ready",
+      "warm": true,
+      "resident": true,
+      "unit": "qwen4-fast",
+      "ctx": "65536",
+      "mmproj": null,
+      "reasoning": null,
+      "cards": [
+        0
+      ],
+      "load": null,
+      "typical_ready_s": null,
+      "samples": 0
+    },
+    "rerank": {
+      "name": "bge-reranker-v2-m3",
+      "quant": "Q8_0",
+      "sha256": "a43c7c9b11a4c1517e5bf95151960e1621d1b72f7a493364b01e386cf1aaa1d3",
+      "path": "/models/bge-reranker-v2-m3-Q8_0.gguf",
+      "state": "sleeping",
+      "warm": false,
+      "resident": false,
+      "unit": "llama-rerank",
+      "ctx": "8192",
+      "mmproj": null,
+      "reasoning": null,
+      "cards": null,
+      "load": null,
+      "typical_ready_s": 1.1,
+      "samples": 2
+    },
+    "embed": {
+      "name": "bge-m3",
+      "quant": "Q8_0",
+      "sha256": "950f4a8e5e19477a6d3c26d2f162233c20002c601f75e4b002e3239997821167",
+      "path": "/models/bge-m3-Q8_0.gguf",
+      "state": "sleeping",
+      "warm": false,
+      "resident": false,
+      "unit": "llama-embed",
+      "ctx": "8192",
+      "mmproj": null,
+      "reasoning": null,
+      "cards": null,
+      "load": null,
+      "typical_ready_s": null,
+      "samples": 0
+    },
+    "humanize": {
+      "name": "humanizer-12b",
+      "quant": "Q6_K",
+      "sha256": null,
+      "path": "/models/humanizer-12b-Q6_K.gguf",
+      "state": "sleeping",
+      "warm": false,
+      "resident": false,
+      "unit": "llama-humanizer",
+      "ctx": "8192",
+      "mmproj": null,
+      "reasoning": null,
+      "cards": null,
+      "load": null,
+      "typical_ready_s": 33.0,
+      "samples": 1
+    }
+  },
+  "load": {
+    "vram": {
+      "total_mib": null,
+      "used_mib": null,
+      "spilled_mib": 0,
+      "free_mib": null,
+      "largest_free_mib": 23040,
+      "largest_free_index": 1,
+      "free_across_gpus_mib": 25861,
+      "gpus": [
+        {
+          "index": 0,
+          "total_mib": 23040,
+          "used_mib": 20219,
+          "spilled_mib": 0,
+          "temp_c": null,
+          "throttle": [],
+          "name": "Quadro RTX 6000",
+          "uuid": "GPU-redacted-1"
+        },
+        {
+          "index": 1,
+          "total_mib": 23040,
+          "used_mib": 0,
+          "spilled_mib": 0,
+          "temp_c": null,
+          "throttle": [
+            "gpu_idle"
+          ],
+          "name": "Quadro RTX 6000",
+          "uuid": "GPU-redacted-2"
+        }
+      ]
+    },
+    "queue": {
+      "limit": 6,
+      "running": 0,
+      "waiting": 0
+    },
+    "pool": {
+      "budget_tokens": 16384,
+      "in_use_tokens": 0,
+      "waiting": 0
+    }
+  },
+  "timings": {
+    "window_days": 7,
+    "paths": {
+      "layer": {
+        "p50": null,
+        "p95": null,
+        "count": 0
+      },
+      "vision": {
+        "p50": null,
+        "p95": null,
+        "count": 0
+      },
+      "text": {
+        "p50": null,
+        "p95": null,
+        "count": 0
+      },
+      "chat": {
+        "p50": 0.52,
+        "p95": 1.11,
+        "count": 82
+      }
+    }
+  },
+  "limits": {
+    "max_upload_bytes": 83886080,
+    "max_pixels": 50000000,
+    "max_converted_pixels": 12000000,
+    "max_concurrent_jobs": 6,
+    "max_wait_seconds": 60,
+    "rerank_max_documents": 100,
+    "vision_pool_tokens": 16384,
+    "generation_ceiling": 32768,
+    "chat_reasoning_default": false,
+    "chat_reasoning_budget": 1024,
+    "jobs_ttl_days": 7
+  },
+  "maintenance": {}
+}
