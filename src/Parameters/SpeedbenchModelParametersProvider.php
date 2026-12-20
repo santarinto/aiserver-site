@@ -176,6 +176,16 @@ final class SpeedbenchModelParametersProvider implements ModelParametersProvider
 
     private function baseFromMetadata(ModelMetadata $metadata): string
     {
+        $family = trim($metadata->family);
+        if ('' !== $family) {
+            $name = trim($metadata->name);
+            if (1 === preg_match('/^'.preg_quote($family, '/').'(\d+(?:\.\d+)?)/iu', $name, $matches)) {
+                return $family.$matches[1];
+            }
+
+            return $family;
+        }
+
         $name = trim($metadata->name);
         if ('' === $name) {
             return trim($metadata->family);

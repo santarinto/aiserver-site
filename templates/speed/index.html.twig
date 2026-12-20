@@ -3,6 +3,7 @@
 {% block title %}Скорость инференса — aiserver-site{% endblock %}
 
 {% block body %}
+    {% set terms = glossary|default({'entries': [], 'lookup': {}}) %}
     <div class="page page--wide">
         <header class="site-header">
             <h1 class="visually-hidden">Скорость инференса</h1>
@@ -62,7 +63,7 @@
                                 <thead>
                                     <tr>
                                         <th scope="col">Модель</th>
-                                        <th scope="col">Квант</th>
+                                        <th scope="col">Модификация</th>
                                         {% if table.key == 'agent' %}
                                             <th scope="col">Движок</th>
                                         {% endif %}
@@ -84,11 +85,40 @@
                                         {% for row in group.models %}
                                             <tr>
                                                 <th scope="row">{{ row.model }}</th>
-                                                <td data-label="Квант">{{ row.quantLabel() }}</td>
+                                                <td data-label="Модификация" class="modification-cell">
+                                                    <span class="modification-label">
+                                                        {% for part in row.modificationLabelParts() %}
+                                                            {% if part.term and terms.lookup[part.term] is defined %}
+                                                                <abbr title="{{ terms.lookup[part.term].description }}">{{ part.text }}</abbr>
+                                                            {% else %}
+                                                                {{ part.text }}
+                                                            {% endif %}
+                                                        {% endfor %}
+                                                    </span>
+                                                    <span class="modification-quant">
+                                                        {% set quantKey = row.quantGlossaryKey() %}
+                                                        {% if quantKey and terms.lookup[quantKey] is defined %}
+                                                            <abbr title="{{ terms.lookup[quantKey].description }}">{{ row.quantLabel() }}</abbr>
+                                                        {% else %}
+                                                            {{ row.quantLabel() }}
+                                                        {% endif %}
+                                                    </span>
+                                                </td>
                                                 {% if table.key == 'agent' %}
                                                     <td data-label="Движок">{% if row.engine is not null %}{{ row.engine }}{% else %}<span class="muted">—</span>{% endif %}</td>
                                                 {% endif %}
-                                                <td data-label="Параметры">{% if row.parametersB is not null %}{{ row.formattedParameters() }}{% else %}<span class="muted">—</span>{% endif %}</td>
+                                                <td data-label="Параметры">
+                                                    {% if row.parametersB is not null %}
+                                                        {% set parameterKey = row.formattedParameters()|upper %}
+                                                        {% if terms.lookup[parameterKey] is defined %}
+                                                            <abbr title="{{ terms.lookup[parameterKey].description }}">{{ row.formattedParameters() }}</abbr>
+                                                        {% else %}
+                                                            {{ row.formattedParameters() }}
+                                                        {% endif %}
+                                                    {% else %}
+                                                        <span class="muted">—</span>
+                                                    {% endif %}
+                                                </td>
                                                 <td data-label="Запросов">{{ row.periods.all.requests }}</td>
                                                 <td data-label="Токенов">{{ row.periods.all.formattedTokens() }}</td>
                                                 {% for period in periods %}
@@ -126,6 +156,31 @@
                 «Тест 32k» — тёплая медиана decode на самом большом доступном контексте (приоритет 32k);
                 контекст указан рядом, прочерк означает отсутствие замера.
             </p>
+
+            {% if terms.entries is not empty %}
+                <section class="speed-section glossary-section" aria-labelledby="glossary-title">
+                    <h2 id="glossary-title">Справочник обозначений</h2>
+                    <div class="table-wrap">
+                        <table class="speed-table glossary-table">
+                            <caption>Расшифровка обозначений в колонке «Модификация» и параметров модели.</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Обозначение</th>
+                                    <th scope="col">Расшифровка</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for entry in terms.entries %}
+                                    <tr>
+                                        <th scope="row">{{ entry.label }}</th>
+                                        <td data-label="Расшифровка">{{ entry.description }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            {% endif %}
 
             <section class="speed-section disk-section" aria-labelledby="disk-models-title">
                 <h2 id="disk-models-title">Модели на диске (10 ТБ)</h2>

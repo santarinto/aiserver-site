@@ -11,6 +11,7 @@ use App\Dto\SnapshotError;
 use App\Dto\SpeedFilter;
 use App\Dto\SpeedModelRow;
 use App\Dto\SpeedReport;
+use App\Parameters\ModelMetadata;
 use App\Parameters\ModelMetadataProviderInterface;
 use App\Parameters\ModelParametersProviderInterface;
 use DateTimeImmutable;
@@ -40,7 +41,7 @@ final class SpeedService
         $now = ($now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))
             ->setTimezone(new DateTimeZone('UTC'));
 
-        $cacheKey = 'inference_speed_v3_'.$filter->value;
+        $cacheKey = 'inference_speed_v4_'.$filter->value;
         $item = $this->cache->getItem($cacheKey);
         if ($item->isHit()) {
             $cached = $item->get();
@@ -209,7 +210,14 @@ final class SpeedService
                 $quant = $this->resolveQuant($this->dominantQuant($quantCounts[$item['model']] ?? []));
             }
 
+            $modelMetadata = $metadata[$item['model']] ?? null;
             $baseModel = $baseModels[$item['model']] ?? null;
+            if (null !== $modelMetadata) {
+                $metadataFamily = $this->metadataFamily($modelMetadata);
+                if ('' !== $metadataFamily) {
+                    $baseModel = $metadataFamily;
+                }
+            }
             if (null === $baseModel || '' === trim($baseModel)) {
                 $baseModel = $item['model'];
             }
@@ -222,10 +230,57 @@ final class SpeedService
                 $this->engines->label($rawEngine),
                 $quant,
                 $baseModel,
+                $this->modificationLabel($item['model'], $modelMetadata, $baseModel),
             );
         }
 
         return new SpeedReport($now, $filter, $rows);
+    }
+
+    private function modificationLabel(string $model, ?ModelMetadata $metadata, string $family): string
+    {
+        $family = trim($family);
+        if (null === $metadata) {
+            if ('' !== $family) {
+                $pattern = '/^'.preg_quote($family, '/').'(?:[\s\-_.·]+)/iu';
+                $short = preg_replace($pattern, '', $model, 1);
+                if (is_string($short) && '' !== trim($short)) {
+                    return trim($short);
+                }
+            }
+
+            return $model;
+        }
+
+        $name = trim($metadata->name);
+        if ('' === $name) {
+            return $model;
+        }
+
+        if ('' !== $family) {
+            $pattern = '/^'.preg_quote($family, '/').'(?:[\s\-_.·]+)/iu';
+            $short = preg_replace($pattern, '', $name, 1);
+            if (is_string($short) && '' !== trim($short)) {
+                return trim($short);
+            }
+        }
+
+        return 0 === strcasecmp($name, $family) ? $model : $name;
+    }
+
+    private function metadataFamily(ModelMetadata $metadata): string
+    {
+        $family = trim($metadata->family);
+        if ('' === $family) {
+            return '';
+        }
+
+        $name = trim($metadata->name);
+        if (1 === preg_match('/^'.preg_quote($family, '/').'(\d+(?:\.\d+)?)/iu', $name, $matches)) {
+            return $family.$matches[1];
+        }
+
+        return $family;
     }
 
     /**

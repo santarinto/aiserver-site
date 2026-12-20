@@ -120,9 +120,9 @@ final class SpeedbenchModelParametersProviderTest extends TestCase
             'qwen3.8-flash-next-unsloth-ud',
         ]);
 
-        self::assertSame('Qwen4-35B-A3B', $bases['qwen4-35b-a3b']);
-        self::assertSame('Qwen4-35B-A3B', $bases['qwen4-35b-a3b-vllm']);
-        self::assertSame('Qwen4-35B-A3B', $bases['qwen4-fast-sm75']);
+        self::assertSame('Qwen4', $bases['qwen4-35b-a3b']);
+        self::assertSame('Qwen4', $bases['qwen4-35b-a3b-vllm']);
+        self::assertSame('Qwen4', $bases['qwen4-fast-sm75']);
         self::assertSame('GLM-5.3-Flash', $bases['glm-5.3-flash']);
         self::assertSame('NVIDIA-Nemotron-3.5-Bolt-74B-A9B', $bases['NVIDIA-Nemotron-3.5-Bolt-74B-A9B-UD']);
         self::assertSame('NVIDIA-Nemotron-3.5-Bolt-74B-A9B', $bases['NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB']);

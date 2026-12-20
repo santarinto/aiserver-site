@@ -10,6 +10,7 @@ final readonly class ModelMetadata
         public string $quant,
         public string $engine,
         public float $paramsB,
+        public ?float $activeParamsB = null,
     ) {
     }
 }

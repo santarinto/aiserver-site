@@ -13,7 +13,8 @@ SELECT name,
        family,
        quant,
        engine,
-       total_params_b
+       total_params_b,
+       active_params_b
 FROM speedbench.models
 WHERE total_params_b IS NOT NULL
   AND total_params_b > 0
@@ -57,12 +58,17 @@ SQL;
                         continue;
                     }
 
+                    $activeParamsB = $row['active_params_b'] ?? null;
+
                     $models[] = new ModelMetadata(
                         name: $name,
                         family: (string) ($row['family'] ?? ''),
                         quant: (string) ($row['quant'] ?? ''),
                         engine: (string) ($row['engine'] ?? ''),
                         paramsB: (float) $paramsB,
+                        activeParamsB: is_numeric($activeParamsB) && (float) $activeParamsB > 0
+                            ? (float) $activeParamsB
+                            : null,
                     );
                 }
 

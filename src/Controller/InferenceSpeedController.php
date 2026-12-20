@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Dto\SpeedFilter;
 use App\Dto\SpeedReport;
+use App\Glossary\TerminologyGlossary;
 use App\Service\DiskModelsService;
 use App\Service\HardwareService;
 use App\Service\ServerStatusService;
@@ -21,26 +22,31 @@ final class InferenceSpeedController extends AbstractController
         private readonly ServerStatusService $serverStatusService,
         private readonly HardwareService $hardwareService,
         private readonly DiskModelsService $diskModelsService,
+        private readonly TerminologyGlossary $glossary,
     ) {
     }
 
     #[Route('/', name: 'app_home', methods: ['GET'])]
     public function page(): Response
     {
+        $agentReport = $this->speedService->report(SpeedFilter::Agent);
+        $chatReport = $this->speedService->report(SpeedFilter::Chat);
+
         return $this->render('speed/index.html.twig', [
             'server_status' => $this->serverStatusService->current(),
             'hardware' => $this->hardwareService->current(),
             'disk_models' => $this->diskModelsService->current(),
+            'glossary' => $this->glossary->forReports($agentReport, $chatReport),
             'tables' => [
                 [
                     'key' => 'agent',
                     'title' => 'Агентская разработка',
-                    'report' => $this->speedService->report(SpeedFilter::Agent),
+                    'report' => $agentReport,
                 ],
                 [
                     'key' => 'chat',
                     'title' => 'Чат',
-                    'report' => $this->speedService->report(SpeedFilter::Chat),
+                    'report' => $chatReport,
                 ],
             ],
             'periods' => SpeedReport::PERIODS,

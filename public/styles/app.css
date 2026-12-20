@@ -324,6 +324,31 @@ a {
     text-align: left;
 }
 
+.speed-table td.modification-cell {
+    text-align: left;
+}
+
+.modification-label {
+    font-weight: 600;
+}
+
+.modification-quant {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8125rem;
+}
+
+.modification-label abbr,
+.modification-quant abbr,
+.speed-table td abbr {
+    text-decoration: underline dotted;
+    cursor: help;
+}
+
+.glossary-table td {
+    text-align: left;
+}
+
 .speed-value {
     font-weight: 600;
 }

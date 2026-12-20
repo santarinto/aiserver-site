@@ -325,7 +325,7 @@ final class SpeedServiceTest extends TestCase
         $groups = $report->modelGroups();
 
         self::assertCount(2, $groups);
-        self::assertSame('Qwen4-35B-A3B', $groups[0]['baseModel']);
+        self::assertSame('Qwen4', $groups[0]['baseModel']);
         self::assertSame(['qwen4-chat-q4', 'qwen4-chat-original', 'qwen4-chat-q8'], array_map(
             static fn ($row): string => $row->model,
             $groups[0]['models'],
@@ -334,11 +334,47 @@ final class SpeedServiceTest extends TestCase
             static fn ($row): string => $row->quantLabel(),
             $groups[0]['models'],
         ));
-        self::assertSame('Qwen3-Coder-Next', $groups[1]['baseModel']);
+        self::assertSame(['35B-A3B', '35B-A3B', '35B-A3B'], array_map(
+            static fn ($row): string => $row->modificationLabel(),
+            $groups[0]['models'],
+        ));
+        self::assertSame('Qwen3', $groups[1]['baseModel']);
+        self::assertSame('Coder-Next', $groups[1]['models'][0]->modificationLabel());
         self::assertCount(1, $groups[1]['models']);
         self::assertCount(4, $encoded['models']);
-        self::assertSame('Qwen4-35B-A3B', $encoded['models'][0]['base_model']);
+        self::assertSame('Qwen4', $encoded['models'][0]['base_model']);
+        self::assertSame('35B-A3B', $encoded['models'][0]['modification']);
         self::assertSame('Q4_K_M', $encoded['models'][0]['quant']);
+    }
+
+    public function testSeparatesDifferentVersionsSharingMetadataFamily(): void
+    {
+        $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
+        $repository = new FakeSpeedRepository(SpeedSamplesResult::ok([
+            $this->sample('chat_history', 'giga-4', 'web-chat', $now, 600, 200, 2.0, null, 'Q8_0'),
+            $this->sample('chat_history', 'giga-35', 'web-chat', $now, 600, 100, 2.0, null, 'Q4_K_M'),
+        ]));
+        $metadata = new FakeModelMetadataProvider([
+            'giga-4' => new ModelMetadata('GigaChat4-37B-A4B', 'GigaChat', 'Q8_0', 'llama-server', 37.0, 4.0),
+            'giga-35' => new ModelMetadata('GigaChat3.5-432B-A28B', 'GigaChat', 'Q4_K_M', 'llama-server', 432.0, 28.0),
+        ]);
+        $service = new SpeedService(
+            $repository,
+            new ClientClassifier(self::RULES),
+            new ArrayAdapter(),
+            new FakeBenchmarkProvider(),
+            new FakeModelParametersProvider(),
+            new EngineLabelResolver(),
+            $metadata,
+        );
+
+        $groups = $service->report(SpeedFilter::Chat, $now)->modelGroups();
+
+        self::assertCount(2, $groups);
+        self::assertSame('GigaChat4', $groups[0]['baseModel']);
+        self::assertSame('37B-A4B', $groups[0]['models'][0]->modificationLabel());
+        self::assertSame('GigaChat3.5', $groups[1]['baseModel']);
+        self::assertSame('432B-A28B', $groups[1]['models'][0]->modificationLabel());
     }
 
     private function sample(

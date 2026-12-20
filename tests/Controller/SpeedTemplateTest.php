@@ -24,6 +24,16 @@ final class SpeedTemplateTest extends KernelTestCase
             'server_status' => new ServerStatus(ServerStatus::UNKNOWN, 'Статус неизвестен'),
             'hardware' => new HardwareSummary(),
             'disk_models' => [],
+            'glossary' => [
+                'entries' => [
+                    ['key' => 'VLM', 'label' => 'VLM', 'description' => 'vision-language model'],
+                    ['key' => 'Q4_K_M', 'label' => 'Q4_K_M', 'description' => 'K-квант 4 бит.'],
+                ],
+                'lookup' => [
+                    'VLM' => ['key' => 'VLM', 'label' => 'VLM', 'description' => 'vision-language model'],
+                    'Q4_K_M' => ['key' => 'Q4_K_M', 'label' => 'Q4_K_M', 'description' => 'K-квант 4 бит.'],
+                ],
+            ],
             'tables' => [
                 [
                     'key' => 'agent',
@@ -47,10 +57,13 @@ final class SpeedTemplateTest extends KernelTestCase
 
         self::assertSame(2, substr_count($html, '<th scope="rowgroup" colspan="11">Agent-Base</th>')
             + substr_count($html, '<th scope="rowgroup" colspan="10">Chat-Base</th>'));
-        self::assertSame(6, substr_count($html, 'data-label="Квант"'));
-        self::assertSame(2, substr_count($html, 'data-label="Квант">Оригинал<'));
-        self::assertSame(2, substr_count($html, 'data-label="Квант">Q4_K_M<'));
-        self::assertSame(2, substr_count($html, 'data-label="Квант">Q8_0<'));
+        self::assertSame(6, substr_count($html, 'data-label="Модификация"'));
+        self::assertStringNotContainsString('<th scope="col">Квант</th>', $html);
+        self::assertSame(6, substr_count($html, '<span class="modification-quant">'));
+        self::assertStringContainsString('<abbr title="K-квант 4 бит.">Q4_K_M</abbr>', $html);
+        self::assertStringContainsString('id="glossary-title"', $html);
+        self::assertStringContainsString('vision-language model', $html);
+        self::assertStringNotContainsString('data-label="Квант"', $html);
         foreach (['agent-original', 'agent-q4', 'agent-q8', 'chat-original', 'chat-q4', 'chat-q8'] as $model) {
             self::assertStringContainsString('<th scope="row">'.$model.'</th>', $html);
         }

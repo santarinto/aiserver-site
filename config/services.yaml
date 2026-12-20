@@ -37,6 +37,9 @@ services:
     App\Parameters\ModelMetadataProviderInterface:
         alias: App\Parameters\SpeedbenchModelParametersProvider
 
+    App\Glossary\QuantDictionarySourceInterface:
+        alias: App\Glossary\PostgresQuantDictionarySource
+
     App\Hardware\GpuProcessSourceInterface:
         alias: App\Hardware\NvidiaSmiProcessSource
 
