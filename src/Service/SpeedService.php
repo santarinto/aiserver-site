@@ -133,6 +133,11 @@ final class SpeedService
         }
 
         usort($rows, static function (SpeedModelRow $a, SpeedModelRow $b): int {
+            $byTokens = $b->periods['all']->tokens <=> $a->periods['all']->tokens;
+            if (0 !== $byTokens) {
+                return $byTokens;
+            }
+
             $byRequests = $b->periods['all']->requests <=> $a->periods['all']->requests;
             if (0 !== $byRequests) {
                 return $byRequests;

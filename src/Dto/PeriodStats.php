@@ -13,6 +13,19 @@ final readonly class PeriodStats implements JsonSerializable
     ) {
     }
 
+    public function formattedTokens(): string
+    {
+        if ($this->tokens >= 1_000_000) {
+            return rtrim(rtrim(number_format($this->tokens / 1_000_000, 2, '.', ''), '0'), '.').'M';
+        }
+
+        if ($this->tokens >= 1_000) {
+            return rtrim(rtrim(number_format($this->tokens / 1_000, 1, '.', ''), '0'), '.').'k';
+        }
+
+        return (string) $this->tokens;
+    }
+
     /**
      * @return array{decode_tps: ?float, requests: int, tokens: int}
      */

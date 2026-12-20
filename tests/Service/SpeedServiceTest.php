@@ -74,6 +74,27 @@ final class SpeedServiceTest extends TestCase
         self::assertSame(3, $repository->calls);
     }
 
+    public function testSortsModelsByAllTimeTokensDescending(): void
+    {
+        $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
+        $repository = new FakeSpeedRepository(SpeedSamplesResult::ok([
+            $this->sample('stats_requests', 'many-requests-small-tokens', 'agent-cli', $now, 600, 10, 1.0),
+            $this->sample('stats_requests', 'many-requests-small-tokens', 'agent-cli', $now, 500, 10, 1.0),
+            $this->sample('stats_requests', 'many-requests-small-tokens', 'agent-cli', $now, 400, 10, 1.0),
+            $this->sample('stats_requests', 'one-request-large-tokens', 'agent-cli', $now, 300, 5000, 10.0),
+        ]));
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter());
+
+        $encoded = $service->report(SpeedFilter::All, $now)->jsonSerialize();
+
+        self::assertSame(
+            ['one-request-large-tokens', 'many-requests-small-tokens'],
+            array_column($encoded['models'], 'model'),
+        );
+        self::assertSame(5000, $encoded['models'][0]['periods']['all']['tokens']);
+        self::assertSame(30, $encoded['models'][1]['periods']['all']['tokens']);
+    }
+
     public function testCachesSuccessfulReportPerFilter(): void
     {
         $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));

@@ -27,10 +27,12 @@
             {% else %}
                 <div class="table-wrap">
                     <table class="speed-table">
-                        <caption>Средняя скорость декодирования в tok/s; рядом — число учтённых запросов. Время расчёта — МСК.</caption>
+                        <caption>Средняя скорость декодирования в tok/s. Модели отсортированы по объёму выданных токенов за всё время. Время расчёта — МСК.</caption>
                         <thead>
                             <tr>
                                 <th scope="col">Модель</th>
+                                <th scope="col">Запросов</th>
+                                <th scope="col">Токенов</th>
                                 {% for period in periods %}
                                     <th scope="col">{{ period_labels[period] }}</th>
                                 {% endfor %}
@@ -40,13 +42,14 @@
                             {% for row in report.models %}
                                 <tr>
                                     <th scope="row">{{ row.model }}</th>
+                                    <td data-label="Запросов">{{ row.periods.all.requests }}</td>
+                                    <td data-label="Токенов">{{ row.periods.all.formattedTokens() }}</td>
                                     {% for period in periods %}
                                         {% set stats = row.periods[period] %}
                                         <td data-label="{{ period_labels[period] }}">
                                             {% if stats.decodeTps is not null %}
                                                 <span class="speed-value">{{ stats.decodeTps|number_format(1, '.', ' ') }}</span>
                                                 <span class="speed-unit">tok/s</span>
-                                                <span class="speed-requests">{{ stats.requests }} запр.</span>
                                             {% else %}
                                                 <span class="muted">—</span>
                                             {% endif %}
