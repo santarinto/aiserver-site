@@ -14,11 +14,11 @@
 composer install
 cp .env.example .env.local
 # на хосте задайте APP_ENV=prod и случайный APP_SECRET в .env.local
-php -S 127.0.0.1:8000 -t public
+php -S localhost:8000 -t public
 ```
 
-Страница панели: <http://127.0.0.1:8000/>. Проверка состояния:
-<http://127.0.0.1:8000/healthz> (`{"status":"ok"}`).
+Страница панели: <http://localhost:8000/>. Проверка состояния:
+<http://localhost:8000/healthz> (`{"status":"ok"}`).
 
 ## Тесты
 
@@ -44,6 +44,61 @@ bin/console debug:router
 - `DEFAULT_URI` — базовый URL для генерации ссылок вне HTTP-запроса
 - `AI_API_BASE_URL` — базовый URL локального API источников (по умолчанию loopback)
 - `AI_API_TOKEN` — Bearer-токен для `/v1/status`; хранится только на хосте и не попадает в ответы
+- `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` — доступ к существующему ClickHouse; заполняются только в локальном `.env.local` на хосте
+- `CLIENT_RULES_FILE` — путь к локальным правилам разметки клиентов; в репозитории лежит только `config/client_rules.example.php`, реальный `config/client_rules.local.php` игнорируется git
+
+## Страница скорости инференса
+
+Корень `/` отдаёт одну read-only страницу со средней скоростью декодирования
+по моделям за 1 час, 24 часа, 30 дней и всё время. Доступен JSON:
+
+```text
+GET /api/inference/speed?filter=all|agent|chat
+```
+
+Пример ответа:
+
+```json
+{
+  "status": "ok",
+  "generated_at": "2026-12-20T01:12:27Z",
+  "filter": "chat",
+  "periods": ["1h", "24h", "30d", "all"],
+  "models": [
+    {
+      "model": "qwen4-fast-sm75",
+      "periods": {
+        "1h": {"decode_tps": 144.6, "requests": 1, "tokens": 116},
+        "24h": {"decode_tps": 168.89, "requests": 76, "tokens": 15000},
+        "30d": {"decode_tps": 168.89, "requests": 76, "tokens": 15000},
+        "all": {"decode_tps": 168.89, "requests": 76, "tokens": 15000}
+      }
+    }
+  ],
+  "errors": []
+}
+```
+
+Правила расчёта:
+
+- средняя скорость — взвешенная по сгенерированным токенам
+  (`sum(tokens) / sum(time)`), рядом отдаётся число запросов;
+- окна скользящие от текущего UTC: 1 час, 24 часа, 30 дней и всё время;
+  в интерфейсе время расчёта показывается в `Europe/Moscow`;
+- источник — ClickHouse: `stats.requests` (прокси-трафик с `decode_tps`) и
+  `localmind.chat_history` (`/v1/chat`, `tokens_per_sec` / `predicted_ms`);
+  выбираются только метрические колонки, без текстов запросов и ответов;
+- для `chat_history` учитываются только ответы с `predicted_n >= 32`; для
+  `stats.requests` — успешные ответы с положительным `decode_tps`;
+- фильтр `ignore` (синтетика и служебные проверки) исключается из всех
+  фильтров, включая `all`; `chat` — не-игнорируемые вызовы чатового гейта,
+  `agent` — остальной реальный рабочий трафик, `all` — `agent + chat`;
+- реальные списки клиентов и шаблоны лежат в локальном
+  `config/client_rules.local.php` (не коммитится), пример структуры —
+  `config/client_rules.example.php`;
+- при недоступном ClickHouse API отвечает `status: "error"`, `models: []` и
+  `errors[]`, не подменяя отсутствие данных нулями; успешный отчёт кэшируется
+  на 60 секунд.
 
 ## Контракт снимка
 

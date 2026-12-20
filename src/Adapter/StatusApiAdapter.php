@@ -12,7 +12,7 @@ final class StatusApiAdapter extends AbstractJsonSourceAdapter
     public function __construct(
         HttpClientInterface $httpClient,
         #[Autowire('%env(AI_API_BASE_URL)%')]
-        string $baseUrl = 'http://127.0.0.1:8100',
+        string $baseUrl = 'http://localhost:8100',
     ) {
         parent::__construct(
             httpClient: $httpClient,

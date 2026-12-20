@@ -4,7 +4,7 @@
     "vision": {
       "state": "loading",
       "unit": "llama-vision",
-      "host": "127.0.0.1",
+      "host": "localhost",
       "model": "Qwen3VL-30B-A3B-Instruct-Q4_K_M.gguf",
       "ctx": "32768",
       "resident": false,
@@ -13,7 +13,7 @@
     "chat": {
       "state": "failed",
       "unit": "qwen4-fast",
-      "host": "127.0.0.1",
+      "host": "localhost",
       "model": "qwen4-fast-sm75",
       "ctx": "65536",
       "resident": true,
@@ -22,7 +22,7 @@
     "rerank": {
       "state": "sleeping",
       "unit": "llama-rerank",
-      "host": "127.0.0.1",
+      "host": "localhost",
       "model": "bge-reranker-v2-m3-Q8_0.gguf",
       "ctx": "8192",
       "resident": false,
@@ -31,7 +31,7 @@
     "embed": {
       "state": "sleeping",
       "unit": "llama-embed",
-      "host": "127.0.0.1",
+      "host": "localhost",
       "model": "bge-m3-Q8_0.gguf",
       "ctx": "8192",
       "resident": false,
@@ -40,7 +40,7 @@
     "humanize": {
       "state": "sleeping",
       "unit": "llama-humanizer",
-      "host": "127.0.0.1",
+      "host": "localhost",
       "model": "humanizer-12b-Q6_K.gguf",
       "ctx": "8192",
       "resident": false,
@@ -95,7 +95,7 @@
     "used_mib": 28199
   },
   "ctl": {
-    "url": "http://127.0.0.1:8090",
+    "url": "http://localhost:8090",
     "reachable_from_service": true
   },
   "queue_depth": 3
