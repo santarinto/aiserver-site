@@ -37,5 +37,11 @@ services:
     App\Hardware\GpuProcessSourceInterface:
         alias: App\Hardware\NvidiaSmiProcessSource
 
+    App\Disk\DiskDirectorySourceInterface:
+        alias: App\Disk\LocalDiskDirectorySource
+
+    App\Disk\DiskModelRegistrySourceInterface:
+        alias: App\Disk\PostgresDiskModelRegistrySource
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
