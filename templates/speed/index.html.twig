@@ -62,6 +62,7 @@
                                 <thead>
                                     <tr>
                                         <th scope="col">Модель</th>
+                                        <th scope="col">Квант</th>
                                         {% if table.key == 'agent' %}
                                             <th scope="col">Движок</th>
                                         {% endif %}
@@ -78,6 +79,7 @@
                                     {% for row in table.report.models %}
                                         <tr>
                                             <th scope="row">{{ row.model }}</th>
+                                            <td data-label="Квант">{{ row.quantLabel() }}</td>
                                             {% if table.key == 'agent' %}
                                                 <td data-label="Движок">{% if row.engine is not null %}{{ row.engine }}{% else %}<span class="muted">—</span>{% endif %}</td>
                                             {% endif %}

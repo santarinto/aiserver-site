@@ -35,6 +35,7 @@ final class ClickHouseSpeedRepositoryTest extends TestCase
         self::assertSame('model-a', $result->samples[0]->model);
         self::assertSame('agent-cli', $result->samples[0]->client);
         self::assertSame('llama.cpp', $result->samples[0]->engine);
+        self::assertSame('UD-Q4_K_M', $result->samples[0]->modelQuant);
         self::assertSame(100.0, $result->samples[0]->tokens);
         self::assertSame(2.5, $result->samples[0]->decodeSeconds);
         self::assertSame('UTC', $result->samples[0]->timestamp->getTimezone()->getName());
@@ -44,6 +45,7 @@ final class ClickHouseSpeedRepositoryTest extends TestCase
         self::assertSame('model-b', $result->samples[1]->model);
         self::assertSame('web-chat', $result->samples[1]->client);
         self::assertNull($result->samples[1]->engine);
+        self::assertNull($result->samples[1]->modelQuant);
 
         $sql = $captured['body'];
         self::assertStringContainsString('stats.requests', $sql);
@@ -51,6 +53,7 @@ final class ClickHouseSpeedRepositoryTest extends TestCase
         self::assertStringContainsString('decode_tps', $sql);
         self::assertStringContainsString('predicted_n', $sql);
         self::assertStringContainsString('engine AS engine', $sql);
+        self::assertStringContainsString("ifNull(model_quant, '') AS model_quant", $sql);
         self::assertStringNotContainsString('engine_version', $sql);
         foreach (['request_raw', 'response_raw', 'response_text', 'user_text', 'assistant_text', 'reasoning', 'INSERT', 'UPDATE', 'DELETE'] as $forbidden) {
             self::assertStringNotContainsString($forbidden, $sql, $forbidden);

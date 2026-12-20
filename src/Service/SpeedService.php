@@ -11,6 +11,7 @@ use App\Dto\SnapshotError;
 use App\Dto\SpeedFilter;
 use App\Dto\SpeedModelRow;
 use App\Dto\SpeedReport;
+use App\Parameters\ModelMetadataProviderInterface;
 use App\Parameters\ModelParametersProviderInterface;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -21,6 +22,8 @@ final class SpeedService
 {
     public const int CACHE_TTL_SECONDS = 60;
 
+    private const array ORIGINAL_QUANT_VALUES = ['BF16', 'BFLOAT16', 'F16', 'FP16', 'F32', 'FP32', 'ORIGINAL', 'ORIG', 'ОРИГИНАЛ'];
+
     public function __construct(
         private readonly SpeedRepositoryInterface $repository,
         private readonly ClientClassifier $classifier,
@@ -28,6 +31,7 @@ final class SpeedService
         private readonly BenchmarkProviderInterface $benchmarks,
         private readonly ModelParametersProviderInterface $parameters,
         private readonly EngineLabelResolver $engines,
+        private readonly ModelMetadataProviderInterface $metadata,
     ) {
     }
 
@@ -36,7 +40,7 @@ final class SpeedService
         $now = ($now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))
             ->setTimezone(new DateTimeZone('UTC'));
 
-        $cacheKey = 'inference_speed_'.$filter->value;
+        $cacheKey = 'inference_speed_v2_'.$filter->value;
         $item = $this->cache->getItem($cacheKey);
         if ($item->isHit()) {
             $cached = $item->get();
@@ -90,6 +94,9 @@ final class SpeedService
         /** @var array<string, array<string, int>> $engineCounts */
         $engineCounts = [];
 
+        /** @var array<string, array<string, int>> $quantCounts */
+        $quantCounts = [];
+
         foreach ($samples as $sample) {
             $class = $this->classifier->classify($sample->client, $sample->source);
             if (TrafficClass::Ignore === $class) {
@@ -115,6 +122,11 @@ final class SpeedService
             if (null !== $sample->engine && '' !== trim($sample->engine)) {
                 $slug = trim($sample->engine);
                 $engineCounts[$sample->model][$slug] = ($engineCounts[$sample->model][$slug] ?? 0) + 1;
+            }
+
+            if (null !== $sample->modelQuant && '' !== trim($sample->modelQuant)) {
+                $quant = trim($sample->modelQuant);
+                $quantCounts[$sample->model][$quant] = ($quantCounts[$sample->model][$quant] ?? 0) + 1;
             }
 
             $timestamp = $sample->timestamp->getTimestamp();
@@ -173,11 +185,23 @@ final class SpeedService
             $parameters = [];
         }
 
+        try {
+            $metadata = $this->metadata->findMetadataForModels($modelNames);
+        } catch (Throwable) {
+            $metadata = [];
+        }
+
         $rows = [];
         foreach ($models as $item) {
             $counts = $engineCounts[$item['model']] ?? [];
             arsort($counts);
             $rawEngine = [] === $counts ? null : (string) array_key_first($counts);
+
+            $rawQuant = ($metadata[$item['model']] ?? null)?->quant ?? null;
+            $quant = $this->resolveQuant($rawQuant);
+            if (null === $quant) {
+                $quant = $this->resolveQuant($this->dominantQuant($quantCounts[$item['model']] ?? []));
+            }
 
             $rows[] = new SpeedModelRow(
                 $item['model'],
@@ -185,9 +209,50 @@ final class SpeedService
                 $benchmarks[$item['model']] ?? null,
                 $parameters[$item['model']] ?? null,
                 $this->engines->label($rawEngine),
+                $quant,
             );
         }
 
         return new SpeedReport($now, $filter, $rows);
+    }
+
+    /**
+     * @param array<string, int> $counts
+     */
+    private function dominantQuant(array $counts): ?string
+    {
+        if ([] === $counts) {
+            return null;
+        }
+
+        arsort($counts);
+        $max = reset($counts);
+        $leaders = array_keys($counts, $max, true);
+
+        return 1 === count($leaders) ? (string) $leaders[0] : null;
+    }
+
+    private function resolveQuant(?string $raw): ?string
+    {
+        if (null === $raw) {
+            return null;
+        }
+
+        $value = trim((string) preg_replace('/\s+/', ' ', $raw));
+        if ('' === $value) {
+            return null;
+        }
+
+        $upper = strtoupper($value);
+        if (in_array($upper, self::ORIGINAL_QUANT_VALUES, true)) {
+            return 'Оригинал';
+        }
+
+        if (1 === preg_match('/^(?:UD-)?(?:IQ|Q)\d+(?:_[A-Z0-9]+)*(?:\+[A-Z0-9]+)?$/i', $value)
+            || 1 === preg_match('/^[A-Z]+\d+$/i', $value)) {
+            return strtoupper($value);
+        }
+
+        return $value;
     }
 }

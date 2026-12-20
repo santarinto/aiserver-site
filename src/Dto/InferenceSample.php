@@ -14,6 +14,7 @@ final readonly class InferenceSample
         public float $tokens,
         public float $decodeSeconds,
         public ?string $engine = null,
+        public ?string $modelQuant = null,
     ) {
     }
 }

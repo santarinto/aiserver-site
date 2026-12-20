@@ -9,6 +9,8 @@ use App\Dto\BenchmarkTest;
 use App\Dto\InferenceSample;
 use App\Dto\SpeedFilter;
 use App\Dto\SpeedSamplesResult;
+use App\Parameters\ModelMetadata;
+use App\Parameters\ModelMetadataProviderInterface;
 use App\Parameters\ModelParametersProviderInterface;
 use App\Service\SpeedRepositoryInterface;
 use App\Service\SpeedService;
@@ -35,7 +37,7 @@ final class SpeedServiceTest extends TestCase
             $this->sample('stats_requests', 'model-gamma', 'smoke-probe', $now, 600, 1000, 1.0),
             $this->sample('chat_history', 'model-delta', 'web-chat', $now, 31 * 86400, 50, 5.0),
         ]));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver(), new FakeModelMetadataProvider());
 
         $report = $service->report(SpeedFilter::All, $now);
         $encoded = $report->jsonSerialize();
@@ -94,6 +96,7 @@ final class SpeedServiceTest extends TestCase
             new FakeBenchmarkProvider(),
             new FakeModelParametersProvider(),
             new EngineLabelResolver(),
+            new FakeModelMetadataProvider(),
         );
 
         $encoded = $service->report(SpeedFilter::Agent, $now)->jsonSerialize();
@@ -111,7 +114,7 @@ final class SpeedServiceTest extends TestCase
             $this->sample('stats_requests', 'many-requests-small-tokens', 'agent-cli', $now, 400, 10, 1.0),
             $this->sample('stats_requests', 'one-request-large-tokens', 'agent-cli', $now, 300, 5000, 10.0),
         ]));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver(), new FakeModelMetadataProvider());
 
         $encoded = $service->report(SpeedFilter::All, $now)->jsonSerialize();
 
@@ -129,7 +132,7 @@ final class SpeedServiceTest extends TestCase
         $repository = new FakeSpeedRepository(SpeedSamplesResult::ok([
             $this->sample('stats_requests', 'model-alpha', 'agent-cli', $now, 600, 100, 2.0),
         ]));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver(), new FakeModelMetadataProvider());
 
         $first = $service->report(SpeedFilter::Agent, $now);
         $second = $service->report(SpeedFilter::Agent, $now);
@@ -143,7 +146,7 @@ final class SpeedServiceTest extends TestCase
     {
         $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
         $repository = new FakeSpeedRepository(SpeedSamplesResult::failure('unavailable', 'ClickHouse is unavailable'));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver(), new FakeModelMetadataProvider());
 
         $report = $service->report(SpeedFilter::All, $now);
 
@@ -173,6 +176,7 @@ final class SpeedServiceTest extends TestCase
             $benchmarkProvider,
             new FakeModelParametersProvider(),
             new EngineLabelResolver(),
+            new FakeModelMetadataProvider(),
         );
 
         $first = $service->report(SpeedFilter::All, $now)->jsonSerialize();
@@ -192,6 +196,7 @@ final class SpeedServiceTest extends TestCase
             new FakeBenchmarkProvider([], true),
             new FakeModelParametersProvider(),
             new EngineLabelResolver(),
+            new FakeModelMetadataProvider(),
         )->report(SpeedFilter::All, $now);
 
         self::assertTrue($failing->ok);
@@ -212,6 +217,7 @@ final class SpeedServiceTest extends TestCase
             new FakeBenchmarkProvider(),
             new FakeModelParametersProvider(['model-alpha' => 35.0]),
             new EngineLabelResolver(),
+            new FakeModelMetadataProvider(),
         );
 
         $encoded = $service->report(SpeedFilter::All, $now)->jsonSerialize();
@@ -224,11 +230,69 @@ final class SpeedServiceTest extends TestCase
             new FakeBenchmarkProvider(),
             new FakeModelParametersProvider([], true),
             new EngineLabelResolver(),
+            new FakeModelMetadataProvider(),
         )->report(SpeedFilter::All, $now);
 
         self::assertTrue($failing->ok);
         self::assertNull($failing->jsonSerialize()['models'][0]['parameters_b']);
         self::assertSame('—', $failing->models[0]->formattedParameters());
+    }
+
+    public function testShowsQuantFromMetadataOrSamplesAndMarksUnknownAndOriginal(): void
+    {
+        $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
+        $repository = new FakeSpeedRepository(SpeedSamplesResult::ok([
+            $this->sample('stats_requests', 'runtime-aliased', 'agent-cli', $now, 600, 100, 2.0, 'llama-server', 'UD-Q5_K_XL'),
+            $this->sample('stats_requests', 'runtime-quantized', 'agent-cli', $now, 600, 100, 2.0, 'llama-server', 'q4_k_m'),
+            $this->sample('stats_requests', 'runtime-quantized', 'agent-cli', $now, 500, 100, 2.0, 'llama-server', 'q4_k_m'),
+            $this->sample('stats_requests', 'runtime-original', 'agent-cli', $now, 600, 100, 2.0, 'llama-server', 'BF16'),
+            $this->sample('stats_requests', 'runtime-unknown', 'agent-cli', $now, 600, 100, 2.0, 'maya'),
+        ]));
+        $metadata = new FakeModelMetadataProvider([
+            'runtime-aliased' => new ModelMetadata('Example Model', 'Example', 'UD-Q4_K_M', 'llama-server', 35.0),
+        ]);
+        $service = new SpeedService(
+            $repository,
+            new ClientClassifier(self::RULES),
+            new ArrayAdapter(),
+            new FakeBenchmarkProvider(),
+            new FakeModelParametersProvider(),
+            new EngineLabelResolver(),
+            $metadata,
+        );
+
+        $rows = [];
+        foreach ($service->report(SpeedFilter::Agent, $now)->models as $row) {
+            $rows[$row->model] = $row;
+        }
+
+        self::assertSame('UD-Q4_K_M', $rows['runtime-aliased']->quant);
+        self::assertSame('Q4_K_M', $rows['runtime-quantized']->quant);
+        self::assertSame('Оригинал', $rows['runtime-original']->quant);
+        self::assertNull($rows['runtime-unknown']->quant);
+        self::assertSame('Не указан', $rows['runtime-unknown']->quantLabel());
+        self::assertSame('Q4_K_M', $rows['runtime-quantized']->jsonSerialize()['quant']);
+    }
+
+    public function testQuantMetadataFailureFallsBackToSamples(): void
+    {
+        $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
+        $repository = new FakeSpeedRepository(SpeedSamplesResult::ok([
+            $this->sample('stats_requests', 'model-alpha', 'agent-cli', $now, 600, 100, 2.0, 'llama-server', 'Q8_0'),
+        ]));
+        $service = new SpeedService(
+            $repository,
+            new ClientClassifier(self::RULES),
+            new ArrayAdapter(),
+            new FakeBenchmarkProvider(),
+            new FakeModelParametersProvider(),
+            new EngineLabelResolver(),
+            new FakeModelMetadataProvider([], true),
+        );
+
+        $row = $service->report(SpeedFilter::Agent, $now)->models[0];
+
+        self::assertSame('Q8_0', $row->quant);
     }
 
     private function sample(
@@ -240,6 +304,7 @@ final class SpeedServiceTest extends TestCase
         float $tokens,
         float $decodeSeconds,
         ?string $engine = null,
+        ?string $modelQuant = null,
     ): InferenceSample {
         return new InferenceSample(
             source: $source,
@@ -249,6 +314,7 @@ final class SpeedServiceTest extends TestCase
             tokens: $tokens,
             decodeSeconds: $decodeSeconds,
             engine: $engine,
+            modelQuant: $modelQuant,
         );
     }
 }
@@ -293,6 +359,32 @@ final class FakeBenchmarkProvider implements BenchmarkProviderInterface
         $result = [];
         foreach ($models as $model) {
             $result[$model] = $this->benchmarks[$model] ?? null;
+        }
+
+        return $result;
+    }
+}
+
+final class FakeModelMetadataProvider implements ModelMetadataProviderInterface
+{
+    /**
+     * @param array<string, ModelMetadata> $metadata
+     */
+    public function __construct(
+        private readonly array $metadata = [],
+        private readonly bool $fail = false,
+    ) {
+    }
+
+    public function findMetadataForModels(array $models): array
+    {
+        if ($this->fail) {
+            throw new \RuntimeException('metadata source is unavailable');
+        }
+
+        $result = [];
+        foreach ($models as $model) {
+            $result[$model] = $this->metadata[$model] ?? null;
         }
 
         return $result;

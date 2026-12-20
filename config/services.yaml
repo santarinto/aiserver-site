@@ -34,6 +34,9 @@ services:
     App\Parameters\ModelParametersProviderInterface:
         alias: App\Parameters\SpeedbenchModelParametersProvider
 
+    App\Parameters\ModelMetadataProviderInterface:
+        alias: App\Parameters\SpeedbenchModelParametersProvider
+
     App\Hardware\GpuProcessSourceInterface:
         alias: App\Hardware\NvidiaSmiProcessSource
 

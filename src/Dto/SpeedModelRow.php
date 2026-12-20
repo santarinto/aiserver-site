@@ -15,7 +15,13 @@ final readonly class SpeedModelRow implements JsonSerializable
         public ?BenchmarkTest $benchmark = null,
         public ?float $parametersB = null,
         public ?string $engine = null,
+        public ?string $quant = null,
     ) {
+    }
+
+    public function quantLabel(): string
+    {
+        return $this->quant ?? 'Не указан';
     }
 
     public function formattedParameters(): string
@@ -33,7 +39,7 @@ final readonly class SpeedModelRow implements JsonSerializable
     }
 
     /**
-     * @return array{model: string, engine: ?string, parameters_b: ?float, periods: array<string, array{decode_tps: ?float, requests: int, tokens: int}>, benchmark: ?array{decode_tps: float, context: string, prompt_tokens: ?int}}
+     * @return array{model: string, quant: ?string, engine: ?string, parameters_b: ?float, periods: array<string, array{decode_tps: ?float, requests: int, tokens: int}>, benchmark: ?array{decode_tps: float, context: string, prompt_tokens: ?int}}
      */
     public function jsonSerialize(): array
     {
@@ -44,6 +50,7 @@ final readonly class SpeedModelRow implements JsonSerializable
 
         return [
             'model' => $this->model,
+            'quant' => $this->quant,
             'engine' => $this->engine,
             'parameters_b' => $this->parametersB,
             'periods' => $periods,
@@ -69,6 +76,7 @@ final readonly class SpeedModelRow implements JsonSerializable
 
         $parametersB = $data['parameters_b'] ?? null;
         $engine = $data['engine'] ?? null;
+        $quant = $data['quant'] ?? null;
 
         return new self(
             (string) ($data['model'] ?? ''),
@@ -76,6 +84,7 @@ final readonly class SpeedModelRow implements JsonSerializable
             $benchmark,
             is_numeric($parametersB) ? (float) $parametersB : null,
             is_string($engine) && '' !== trim($engine) ? $engine : null,
+            is_string($quant) && '' !== trim($quant) ? $quant : null,
         );
     }
 }

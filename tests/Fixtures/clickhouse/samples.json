@@ -6,6 +6,7 @@
       "model": "model-a",
       "client": "agent-cli",
       "engine": "llama.cpp",
+      "model_quant": "UD-Q4_K_M",
       "tokens": "100",
       "decode_seconds": "2.5"
     },
@@ -15,6 +16,7 @@
       "model": "model-b",
       "client": "web-chat",
       "engine": "",
+      "model_quant": "",
       "tokens": "64",
       "decode_seconds": "1.0"
     }

@@ -74,6 +74,24 @@ final class SpeedbenchModelParametersProviderTest extends TestCase
         self::assertNull($result['unknown']);
     }
 
+    public function testResolvesMetadataAndQuantFromAliasOrExactName(): void
+    {
+        $provider = $this->provider(
+            [
+                new ModelMetadata('Example Model', 'Example Family', 'Q4_K_M', 'llama-server', 321.0),
+                new ModelMetadata('Example Model', 'Example Family', 'Q8_0', 'llama-server', 321.0),
+            ],
+            ['runtime-alias' => ['name' => 'Example Model', 'quant' => 'Q4_K_M', 'engine' => 'llama-server']],
+        );
+
+        $result = $provider->findMetadataForModels(['runtime-alias', 'unknown-model']);
+
+        self::assertSame('Q4_K_M', $result['runtime-alias']?->quant);
+        self::assertSame('Example Family', $result['runtime-alias']?->family);
+        self::assertSame(321.0, $result['runtime-alias']?->paramsB);
+        self::assertNull($result['unknown-model']);
+    }
+
     public function testMissingFilesDoNotThrow(): void
     {
         $provider = new SpeedbenchModelParametersProvider(

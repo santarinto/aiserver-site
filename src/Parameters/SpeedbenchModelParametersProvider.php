@@ -6,7 +6,7 @@ use InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Throwable;
 
-final class SpeedbenchModelParametersProvider implements ModelParametersProviderInterface
+final class SpeedbenchModelParametersProvider implements ModelParametersProviderInterface, ModelMetadataProviderInterface
 {
     /**
      * @var list<ModelMetadata>|null
@@ -69,11 +69,46 @@ final class SpeedbenchModelParametersProvider implements ModelParametersProvider
         return $result;
     }
 
+    public function findMetadataForModels(array $models): array
+    {
+        $result = array_fill_keys($models, null);
+        if ([] === $models) {
+            return $result;
+        }
+
+        try {
+            $metadata = $this->metadata();
+        } catch (Throwable) {
+            $metadata = [];
+        }
+
+        try {
+            $aliases = $this->aliases();
+        } catch (Throwable) {
+            $aliases = [];
+        }
+
+        foreach ($models as $model) {
+            $result[$model] = $this->matchMetadata($model, $metadata, $aliases);
+        }
+
+        return $result;
+    }
+
     /**
      * @param list<ModelMetadata> $metadata
      * @param array<string, array{name?: string, quant?: string, engine?: string}> $aliases
      */
     private function fromMetadata(string $model, array $metadata, array $aliases): ?float
+    {
+        return $this->matchMetadata($model, $metadata, $aliases)?->paramsB;
+    }
+
+    /**
+     * @param list<ModelMetadata> $metadata
+     * @param array<string, array{name?: string, quant?: string, engine?: string}> $aliases
+     */
+    private function matchMetadata(string $model, array $metadata, array $aliases): ?ModelMetadata
     {
         if ([] === $metadata) {
             return null;
@@ -108,7 +143,7 @@ final class SpeedbenchModelParametersProvider implements ModelParametersProvider
             return null;
         }
 
-        return $matches[0]->paramsB;
+        return $matches[0];
     }
 
     private function parseName(string $model): ?float
