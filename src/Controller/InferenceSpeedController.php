@@ -19,14 +19,21 @@ final class InferenceSpeedController extends AbstractController
     }
 
     #[Route('/', name: 'app_home', methods: ['GET'])]
-    public function page(Request $request): Response
+    public function page(): Response
     {
-        $filter = SpeedFilter::tryFrom($request->query->getString('filter', SpeedFilter::All->value))
-            ?? SpeedFilter::All;
-        $report = $this->speedService->report($filter);
-
         return $this->render('speed/index.html.twig', [
-            'report' => $report,
+            'tables' => [
+                [
+                    'key' => 'agent',
+                    'title' => 'Агентская разработка',
+                    'report' => $this->speedService->report(SpeedFilter::Agent),
+                ],
+                [
+                    'key' => 'chat',
+                    'title' => 'Чат',
+                    'report' => $this->speedService->report(SpeedFilter::Chat),
+                ],
+            ],
             'periods' => SpeedReport::PERIODS,
             'period_labels' => [
                 '1h' => '1 час',

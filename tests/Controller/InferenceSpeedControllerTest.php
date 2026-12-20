@@ -15,29 +15,23 @@ final class InferenceSpeedControllerTest extends WebTestCase
         self::assertResponseHeaderSame('Content-Type', 'text/html; charset=UTF-8');
         self::assertSelectorTextContains('h1', 'Скорость инференса');
         self::assertSelectorExists('link[rel="stylesheet"][href="/styles/app.css"]');
-        self::assertSelectorExists('nav.filters a[href="/?filter=all"]');
-        self::assertSelectorExists('nav.filters a[href="/?filter=agent"]');
-        self::assertSelectorExists('nav.filters a[href="/?filter=chat"]');
+        self::assertSelectorExists('section.speed-section[aria-labelledby="speed-agent-title"]');
+        self::assertSelectorExists('section.speed-section[aria-labelledby="speed-chat-title"]');
+        self::assertSelectorTextSame('#speed-agent-title', 'Агентская разработка');
+        self::assertSelectorTextSame('#speed-chat-title', 'Чат');
+        self::assertSelectorNotExists('nav.filters');
         self::assertStringContainsString('Нет данных: источник временно недоступен.', (string) $client->getResponse()->getContent());
     }
 
-    public function testSpeedPageAcceptsFilterQuery(): void
+    public function testSpeedPageShowsAgentAndChatEvenWithLegacyFilterQuery(): void
     {
         $client = static::createClient();
         $client->request('GET', '/?filter=chat');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('nav.filters a[href="/?filter=chat"][aria-current="page"]');
+        self::assertSelectorTextSame('#speed-agent-title', 'Агентская разработка');
+        self::assertSelectorTextSame('#speed-chat-title', 'Чат');
         self::assertSelectorTextContains('h1', 'Скорость инференса');
-    }
-
-    public function testSpeedPageFallsBackToAllForUnknownFilter(): void
-    {
-        $client = static::createClient();
-        $client->request('GET', '/?filter=unknown');
-
-        self::assertResponseIsSuccessful();
-        self::assertSelectorExists('nav.filters a[href="/?filter=all"][aria-current="page"]');
     }
 
     public function testApiReturnsErrorReportWhenClickHouseIsNotConfigured(): void

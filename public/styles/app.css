@@ -178,6 +178,10 @@ a {
     border-radius: 0.75rem;
 }
 
+.speed-section + .speed-section {
+    margin-top: 2rem;
+}
+
 .speed-table {
     width: 100%;
     border-collapse: collapse;

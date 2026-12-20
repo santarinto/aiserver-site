@@ -12,68 +12,68 @@
 
         <main>
             <div class="toolbar">
-                <nav class="filters" aria-label="Фильтр запросов">
-                    <a class="filter{% if report.filter.value == 'all' %} filter--active{% endif %}" href="{{ path('app_home', {filter: 'all'}) }}"{% if report.filter.value == 'all' %} aria-current="page"{% endif %}>Всё</a>
-                    <a class="filter{% if report.filter.value == 'agent' %} filter--active{% endif %}" href="{{ path('app_home', {filter: 'agent'}) }}"{% if report.filter.value == 'agent' %} aria-current="page"{% endif %}>Агентская разработка</a>
-                    <a class="filter{% if report.filter.value == 'chat' %} filter--active{% endif %}" href="{{ path('app_home', {filter: 'chat'}) }}"{% if report.filter.value == 'chat' %} aria-current="page"{% endif %}>Чат</a>
-                </nav>
-                <p class="generated-at">Расчёт: {{ report.generatedAtMoscow() }} МСК</p>
+                <p class="generated-at">Расчёт: {{ tables[0].report.generatedAtMoscow() }} МСК</p>
             </div>
 
-            {% if not report.ok %}
-                <p class="notice notice--error" role="status">Нет данных: источник временно недоступен.</p>
-            {% elseif report.models is empty %}
-                <p class="notice" role="status">За выбранный фильтр нет данных.</p>
-            {% else %}
-                <div class="table-wrap">
-                    <table class="speed-table">
-                        <caption>Средняя скорость декодирования в tok/s. Модели отсортированы по объёму выданных токенов за всё время. Время расчёта — МСК.</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">Модель</th>
-                                <th scope="col">Запросов</th>
-                                <th scope="col">Токенов</th>
-                                {% for period in periods %}
-                                    <th scope="col">{{ period_labels[period] }}</th>
-                                {% endfor %}
-                                <th scope="col">Тест 32k</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for row in report.models %}
-                                <tr>
-                                    <th scope="row">{{ row.model }}</th>
-                                    <td data-label="Запросов">{{ row.periods.all.requests }}</td>
-                                    <td data-label="Токенов">{{ row.periods.all.formattedTokens() }}</td>
-                                    {% for period in periods %}
-                                        {% set stats = row.periods[period] %}
-                                        <td data-label="{{ period_labels[period] }}">
-                                            {% if stats.decodeTps is not null %}
-                                                <span class="speed-value">{{ stats.decodeTps|number_format(1, '.', ' ') }}</span>
-                                                <span class="speed-unit">tok/s</span>
-                                            {% else %}
-                                                <span class="muted">—</span>
-                                            {% endif %}
-                                        </td>
+            {% for table in tables %}
+                <section class="speed-section" aria-labelledby="speed-{{ table.key }}-title">
+                    <h2 id="speed-{{ table.key }}-title">{{ table.title }}</h2>
+
+                    {% if not table.report.ok %}
+                        <p class="notice notice--error" role="status">Нет данных: источник временно недоступен.</p>
+                    {% elseif table.report.models is empty %}
+                        <p class="notice" role="status">Нет данных для этого раздела.</p>
+                    {% else %}
+                        <div class="table-wrap">
+                            <table class="speed-table">
+                                <caption>Средняя скорость декодирования в tok/s. Модели отсортированы по объёму выданных токенов за всё время. Время расчёта — МСК.</caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Модель</th>
+                                        <th scope="col">Запросов</th>
+                                        <th scope="col">Токенов</th>
+                                        {% for period in periods %}
+                                            <th scope="col">{{ period_labels[period] }}</th>
+                                        {% endfor %}
+                                        <th scope="col">Тест 32k</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in table.report.models %}
+                                        <tr>
+                                            <th scope="row">{{ row.model }}</th>
+                                            <td data-label="Запросов">{{ row.periods.all.requests }}</td>
+                                            <td data-label="Токенов">{{ row.periods.all.formattedTokens() }}</td>
+                                            {% for period in periods %}
+                                                {% set stats = row.periods[period] %}
+                                                <td data-label="{{ period_labels[period] }}">
+                                                    {% if stats.decodeTps is not null %}
+                                                        <span class="speed-value">{{ stats.decodeTps|number_format(1, '.', ' ') }}</span>
+                                                        <span class="speed-unit">tok/s</span>
+                                                    {% else %}
+                                                        <span class="muted">—</span>
+                                                    {% endif %}
+                                                </td>
+                                            {% endfor %}
+                                            <td data-label="Тест 32k">
+                                                {% if row.benchmark is not null %}
+                                                    <span class="speed-value">{{ row.benchmark.decodeTps|number_format(1, '.', ' ') }} tok/s</span>
+                                                    <span class="bench-context">{{ row.benchmark.context }}</span>
+                                                {% else %}
+                                                    <span class="muted">—</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
                                     {% endfor %}
-                                    <td data-label="Тест 32k">
-                                        {% if row.benchmark is not null %}
-                                            <span class="speed-value">{{ row.benchmark.decodeTps|number_format(1, '.', ' ') }} tok/s</span>
-                                            <span class="bench-context">{{ row.benchmark.context }}</span>
-                                        {% else %}
-                                            <span class="muted">—</span>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endif %}
+                </section>
+            {% endfor %}
 
             <p class="note">
-                «Всё» — агентская разработка и чат; синтетические замеры и служебные проверки исключены.
-                «Чат» — запросы через чатовый гейт; «Агентская разработка» — рабочий агентский трафик.
+                Верхняя таблица — агентская разработка, нижняя — чат; синтетические замеры и служебные проверки исключены.
                 Окна скользящие: 1 час, 24 часа, 30 дней, всё время.
                 «Тест 32k» — тёплая медиана decode на самом большом доступном контексте (приоритет 32k);
                 контекст указан рядом, прочерк означает отсутствие замера.
