@@ -4,7 +4,9 @@
 
 {% block body %}
     <div class="page page--wide">
-        <dl class="hardware-header" aria-label="Оборудование и VRAM">
+        <header class="site-header">
+            <h1 class="visually-hidden">Скорость инференса</h1>
+            <dl class="hardware-header" aria-label="Оборудование и VRAM">
             <div class="hardware-header__item">
                 <dt>GPU</dt>
                 <dd>{{ hardware.gpusLabel ?? '—' }}</dd>
@@ -30,22 +32,17 @@
                     {% endif %}
                 </dd>
             </div>
-        </dl>
+            </dl>
 
-        <div class="server-status server-status--{{ server_status.state }}" role="status">
-            <span class="server-status__label">{{ server_status.label }}</span>
-            {% if server_status.detail is not empty %}
-                <span class="server-status__detail">{{ server_status.detail }}</span>
-            {% endif %}
-        </div>
-
-        <header class="page__header">
-            <p class="eyebrow">self-hosted inference</p>
-            <h1>Скорость инференса</h1>
-            <p class="lead">Средняя скорость декодирования по моделям, взвешенная по сгенерированным токенам.</p>
+            <div class="server-status server-status--{{ server_status.state }}" role="status">
+                <span class="server-status__label">{{ server_status.label }}</span>
+                {% if server_status.detail is not empty %}
+                    <span class="server-status__detail">{{ server_status.detail }}</span>
+                {% endif %}
+            </div>
         </header>
 
-        <main>
+        <main class="content-panel" aria-label="Скорость инференса">
             <div class="toolbar">
                 <p class="generated-at">Расчёт: {{ tables[0].report.generatedAtMoscow() }} МСК</p>
             </div>
