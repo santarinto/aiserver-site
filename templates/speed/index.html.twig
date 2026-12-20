@@ -118,6 +118,40 @@
                 «Тест 32k» — тёплая медиана decode на самом большом доступном контексте (приоритет 32k);
                 контекст указан рядом, прочерк означает отсутствие замера.
             </p>
+
+            <section class="speed-section disk-section" aria-labelledby="disk-models-title">
+                <h2 id="disk-models-title">Модели на диске (10 ТБ)</h2>
+
+                {% if disk_models is empty %}
+                    <p class="notice" role="status">Нет данных: каталог моделей недоступен.</p>
+                {% else %}
+                    <div class="table-wrap">
+                        <table class="speed-table disk-table">
+                            <caption>Модели, лежащие на диске 10 ТБ. Размер — фактический объём каталога на диске.</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Название модели</th>
+                                    <th scope="col">Параметры</th>
+                                    <th scope="col">Движок</th>
+                                    <th scope="col">Вес на диске</th>
+                                    <th scope="col">Vision</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in disk_models %}
+                                    <tr>
+                                        <th scope="row">{{ row.name }}</th>
+                                        <td data-label="Параметры">{{ row.formattedParameters() }}</td>
+                                        <td data-label="Движок">{% if row.engine is not null %}{{ row.engine }}{% else %}<span class="muted">—</span>{% endif %}</td>
+                                        <td data-label="Вес на диске">{{ row.formattedSizeGb() }}</td>
+                                        <td data-label="Vision">{{ row.visionLabel() }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% endif %}
+            </section>
         </main>
 
         <footer class="page__footer">

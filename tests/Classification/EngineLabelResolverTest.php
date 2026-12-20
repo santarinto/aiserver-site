@@ -30,5 +30,8 @@ final class EngineLabelResolverTest extends TestCase
 
         self::assertSame('Custom Engine', $resolver->label('custom-engine'));
         self::assertSame('unknown-engine', $resolver->label('/opt/bin/unknown-engine'));
+        self::assertSame('Custom Engine', $resolver->mappingLabel('custom-engine'));
+        self::assertSame('llama.cpp / qwen4-fast-sm75', $resolver->mappingLabel('llama.cpp / qwen4-fast-sm75'));
+        self::assertSame('project-maya', $resolver->mappingLabel('maya'));
     }
 }

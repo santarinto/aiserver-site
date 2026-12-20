@@ -30,6 +30,8 @@ final class InferenceSpeedControllerTest extends WebTestCase
         self::assertSelectorTextContains('dl.hardware-header dt', 'GPU');
         self::assertSelectorTextContains('dl.hardware-header', 'VRAM');
         self::assertSelectorTextContains('dl.hardware-header', 'В VRAM сейчас');
+        self::assertSelectorExists('#disk-models-title');
+        self::assertSelectorTextContains('#disk-models-title', 'Модели на диске (10 ТБ)');
         self::assertSelectorNotExists('nav.filters');
         self::assertStringContainsString('Нет данных: источник временно недоступен.', (string) $client->getResponse()->getContent());
     }

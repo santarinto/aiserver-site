@@ -13,6 +13,8 @@ final class EngineLabelResolver
         'llama.cpp' => 'llama.cpp',
         'qwen4' => 'qwen4-fast-sm75',
         'vllm' => 'vLLM',
+        'sglang' => 'SGLang',
+        'strata' => 'project-strata',
     ];
 
     /**
@@ -43,7 +45,27 @@ final class EngineLabelResolver
             return $labels[$key];
         }
 
-        return $this->safeLabel($slug);
+        return $this->sanitize(strtolower(basename(str_replace('\\', '/', $slug))));
+    }
+
+    public function mappingLabel(?string $engine): ?string
+    {
+        if (null === $engine) {
+            return null;
+        }
+
+        $slug = trim($engine);
+        if ('' === $slug) {
+            return null;
+        }
+
+        $labels = $this->labels();
+        $key = strtolower($slug);
+        if (isset($labels[$key])) {
+            return $labels[$key];
+        }
+
+        return $this->sanitize($slug);
     }
 
     /**
@@ -72,7 +94,7 @@ final class EngineLabelResolver
                         if (!is_string($slug) || '' === trim($slug) || !is_string($label) || '' === trim($label)) {
                             continue;
                         }
-                        $labels[strtolower(trim($slug))] = $this->safeLabel($label);
+                        $labels[strtolower(trim($slug))] = $this->sanitize($label);
                     }
                 }
             }
@@ -83,10 +105,10 @@ final class EngineLabelResolver
         return $this->labels = $labels;
     }
 
-    private function safeLabel(string $raw): string
+    private function sanitize(string $raw): string
     {
-        $base = basename(str_replace('\\', '/', trim($raw)));
-        $clean = trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', $base));
+        $clean = trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', $raw));
+        $clean = trim((string) preg_replace('/\s+/', ' ', $clean));
         if (strlen($clean) > 48) {
             return substr($clean, 0, 45).'...';
         }

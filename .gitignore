@@ -40,3 +40,4 @@ GEMINI.md
 /config/bench_aliases.local.php
 /config/model_params.local.php
 /config/engine_labels.local.php
+/config/disk_models.local.php
