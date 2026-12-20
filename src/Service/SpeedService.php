@@ -10,6 +10,7 @@ use App\Dto\SnapshotError;
 use App\Dto\SpeedFilter;
 use App\Dto\SpeedModelRow;
 use App\Dto\SpeedReport;
+use App\Parameters\ModelParametersProviderInterface;
 use DateTimeImmutable;
 use DateTimeZone;
 use Psr\Cache\CacheItemPoolInterface;
@@ -24,6 +25,7 @@ final class SpeedService
         private readonly ClientClassifier $classifier,
         private readonly CacheItemPoolInterface $cache,
         private readonly BenchmarkProviderInterface $benchmarks,
+        private readonly ModelParametersProviderInterface $parameters,
     ) {
     }
 
@@ -155,12 +157,19 @@ final class SpeedService
             $benchmarks = [];
         }
 
+        try {
+            $parameters = $this->parameters->findForModels($modelNames);
+        } catch (Throwable) {
+            $parameters = [];
+        }
+
         $rows = [];
         foreach ($models as $item) {
             $rows[] = new SpeedModelRow(
                 $item['model'],
                 $item['periods'],
                 $benchmarks[$item['model']] ?? null,
+                $parameters[$item['model']] ?? null,
             );
         }
 

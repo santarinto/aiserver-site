@@ -30,6 +30,7 @@
                                 <thead>
                                     <tr>
                                         <th scope="col">Модель</th>
+                                        <th scope="col">Параметры</th>
                                         <th scope="col">Запросов</th>
                                         <th scope="col">Токенов</th>
                                         {% for period in periods %}
@@ -42,6 +43,7 @@
                                     {% for row in table.report.models %}
                                         <tr>
                                             <th scope="row">{{ row.model }}</th>
+                                            <td data-label="Параметры">{% if row.parametersB is not null %}{{ row.formattedParameters() }}{% else %}<span class="muted">—</span>{% endif %}</td>
                                             <td data-label="Запросов">{{ row.periods.all.requests }}</td>
                                             <td data-label="Токенов">{{ row.periods.all.formattedTokens() }}</td>
                                             {% for period in periods %}

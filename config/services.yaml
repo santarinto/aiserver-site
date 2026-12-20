@@ -28,5 +28,11 @@ services:
     App\Benchmark\BenchmarkProviderInterface:
         alias: App\Benchmark\SpeedbenchBenchmarkProvider
 
+    App\Parameters\ModelMetadataSourceInterface:
+        alias: App\Parameters\SpeedbenchModelMetadataSource
+
+    App\Parameters\ModelParametersProviderInterface:
+        alias: App\Parameters\SpeedbenchModelParametersProvider
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

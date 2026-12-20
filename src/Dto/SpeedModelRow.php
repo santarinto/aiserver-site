@@ -13,11 +13,26 @@ final readonly class SpeedModelRow implements JsonSerializable
         public string $model,
         public array $periods,
         public ?BenchmarkTest $benchmark = null,
+        public ?float $parametersB = null,
     ) {
     }
 
+    public function formattedParameters(): string
+    {
+        if (null === $this->parametersB) {
+            return '—';
+        }
+
+        $value = $this->parametersB;
+        if (abs($value - round($value)) < 0.05) {
+            return (string) round($value).'B';
+        }
+
+        return rtrim(rtrim(number_format($value, 1, '.', ''), '0'), '.').'B';
+    }
+
     /**
-     * @return array{model: string, periods: array<string, array{decode_tps: ?float, requests: int, tokens: int}>, benchmark: ?array{decode_tps: float, context: string, prompt_tokens: ?int}}
+     * @return array{model: string, parameters_b: ?float, periods: array<string, array{decode_tps: ?float, requests: int, tokens: int}>, benchmark: ?array{decode_tps: float, context: string, prompt_tokens: ?int}}
      */
     public function jsonSerialize(): array
     {
@@ -28,6 +43,7 @@ final readonly class SpeedModelRow implements JsonSerializable
 
         return [
             'model' => $this->model,
+            'parameters_b' => $this->parametersB,
             'periods' => $periods,
             'benchmark' => $this->benchmark?->jsonSerialize(),
         ];
@@ -49,6 +65,13 @@ final readonly class SpeedModelRow implements JsonSerializable
             $benchmark = BenchmarkTest::fromArray($data['benchmark']);
         }
 
-        return new self((string) ($data['model'] ?? ''), $periods, $benchmark);
+        $parametersB = $data['parameters_b'] ?? null;
+
+        return new self(
+            (string) ($data['model'] ?? ''),
+            $periods,
+            $benchmark,
+            is_numeric($parametersB) ? (float) $parametersB : null,
+        );
     }
 }

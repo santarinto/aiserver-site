@@ -38,3 +38,4 @@ GEMINI.md
 # Server-local classification rules and benchmark aliases (public examples are committed)
 /config/client_rules.local.php
 /config/bench_aliases.local.php
+/config/model_params.local.php

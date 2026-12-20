@@ -48,6 +48,7 @@ bin/console debug:router
 - `CLIENT_RULES_FILE` — путь к локальным правилам разметки клиентов; в репозитории лежит только `config/client_rules.example.php`, реальный `config/client_rules.local.php` игнорируется git
 - `BENCH_DATABASE_URL` — URL/DSN источника бенчмарков (Postgres `speedbench`); заполняется только в локальном `.env.local`, в публичных файлах пустой плейсхолдер
 - `BENCH_ALIASES_FILE` — путь к локальным алиасам сопоставления моделей с замерами; в репозитории только `config/bench_aliases.example.php`, реальный `config/bench_aliases.local.php` игнорируется git
+- `MODEL_PARAMS_FILE` — путь к локальному маппингу параметров моделей для колонки «Параметры»; в репозитории только `config/model_params.example.php`, реальный `config/model_params.local.php` игнорируется git
 
 ## Страница скорости инференса
 
@@ -72,6 +73,7 @@ GET /api/inference/speed?filter=all|agent|chat
   "models": [
     {
       "model": "qwen4-fast-sm75",
+      "parameters_b": 35.0,
       "periods": {
         "1h": {"decode_tps": 144.6, "requests": 1, "tokens": 116},
         "24h": {"decode_tps": 168.89, "requests": 76, "tokens": 15000},
@@ -121,7 +123,13 @@ GET /api/inference/speed?filter=all|agent|chat
   (`speedbench.prompt_results` + `speedbench.prompts`); старый `/bench/api`
   отдаёт только старую схему `bench` без 32k-корзин. Сопоставление runtime-модели
   с моделью стенда задаётся локальными алиасами; недоступность источника
-  бенчмарков не ломает основную таблицу (у моделей просто остаётся прочерк).
+  бенчмарков не ломает основную таблицу (у моделей просто остаётся прочерк);
+- `parameters_b` — число параметров модели в миллиардах для колонки
+  «Параметры» (`35B`, `74B`, `9B`, прочерк при отсутствии данных). Источники по
+  приоритету: локальный маппинг `MODEL_PARAMS_FILE` (`config/model_params.local.php`
+  на хосте), метаданные Postgres `speedbench.models.total_params_b` через
+  алиасы, разбор имени модели (`35B`, `74B`, `9B` и т.п.); если значение не
+  найдено — `null`/прочерк.
 
 ## Контракт снимка
 
