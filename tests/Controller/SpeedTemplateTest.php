@@ -68,9 +68,22 @@ final class SpeedTemplateTest extends KernelTestCase
             self::assertStringContainsString('<span class="model-name">'.$model.'</span>', $html);
         }
         self::assertStringContainsString('class="leader leader--all has-most-requests"', $html);
-        self::assertStringContainsString('Лидер скорости за всё время и 24 часа', $html);
-        self::assertStringContainsString('leader-badge--trophy', $html);
+        self::assertStringContainsString('leader-trophy', $html);
+        self::assertStringNotContainsString('leader-badge', $html);
+        self::assertStringNotContainsString('Больше всего запросов', $html);
         self::assertStringNotContainsString('leader--24h', $html);
+
+        $agent = strpos($html, 'id="speed-agent-title"');
+        $legend = strpos($html, 'id="legend-title"');
+        $glossary = strpos($html, 'id="glossary-title"');
+        $chat = strpos($html, 'id="speed-chat-title"');
+        self::assertNotFalse($agent);
+        self::assertNotFalse($legend);
+        self::assertNotFalse($glossary);
+        self::assertNotFalse($chat);
+        self::assertTrue($agent < $legend && $legend < $glossary && $glossary < $chat);
+        self::assertStringContainsString('Зелёный квадратик — лидер скорости за всё время', $html);
+        self::assertStringContainsString('Синий квадратик — лидер скорости за 24 часа', $html);
     }
 
     public function testHighlightsOnlyAgentLeadersWithPriorityAndAccessibleLabels(): void
@@ -111,14 +124,15 @@ final class SpeedTemplateTest extends KernelTestCase
         ]);
 
         self::assertStringContainsString('class="leader leader--24h"', $html);
+        self::assertStringContainsString('class="has-most-requests"', $html);
         self::assertStringContainsString('class="leader leader--all"', $html);
-        self::assertStringContainsString('Лидер скорости за 24 часа', $html);
-        self::assertStringContainsString('Лидер скорости за всё время', $html);
-        self::assertStringContainsString('Больше всего запросов', $html);
+        self::assertStringNotContainsString('leader-badge', $html);
+        self::assertStringNotContainsString('Больше всего запросов', $html);
         self::assertStringContainsString('leader-icon--trophy', $html);
-        self::assertSame(1, substr_count($html, 'leader-badge--24h'));
-        self::assertSame(1, substr_count($html, 'leader-badge--all'));
-        self::assertSame(1, substr_count($html, 'leader-badge--trophy'));
+        self::assertStringContainsString('role="img" aria-label="Лидер по числу запросов"', $html);
+        self::assertStringContainsString('Зелёный квадратик — лидер скорости за всё время', $html);
+        self::assertStringContainsString('Синий квадратик — лидер скорости за 24 часа', $html);
+        self::assertStringContainsString('Жёлтый кубок — лидер по числу запросов', $html);
     }
 
     private function row(string $model, float $decode24h, float $decodeAll, int $requests): SpeedModelRow

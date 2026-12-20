@@ -15,7 +15,7 @@ final class InferenceSpeedControllerTest extends WebTestCase
         self::assertResponseHeaderSame('Content-Type', 'text/html; charset=UTF-8');
         self::assertSelectorExists('h1.visually-hidden');
         self::assertSelectorTextContains('h1', 'Скорость инференса');
-        self::assertSelectorExists('link[rel="stylesheet"][href="/styles/app.css"]');
+        self::assertSelectorExists('link[rel="stylesheet"][href="/styles/app.css?v=2"]');
         self::assertSelectorExists('header.site-header dl.hardware-header');
         self::assertSelectorExists('header.site-header .server-status');
         self::assertSelectorExists('main.content-panel section.speed-section');

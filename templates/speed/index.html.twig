@@ -106,28 +106,11 @@
                                             <tr{% if rowClasses is not empty %} class="{{ rowClasses|join(' ') }}"{% endif %}>
                                                 <th scope="row">
                                                     <span class="model-name">{{ row.model }}</span>
-                                                    {% if isLeaderAll or isLeader24h or isMostRequested %}
-                                                        <span class="model-badges">
-                                                            {% if isLeaderAll %}
-                                                                <span class="leader-badge leader-badge--all">
-                                                                    <span class="visually-hidden">Статус: </span>
-                                                                    {{ isLeader24h ? 'Лидер скорости за всё время и 24 часа' : 'Лидер скорости за всё время' }}
-                                                                </span>
-                                                            {% elseif isLeader24h %}
-                                                                <span class="leader-badge leader-badge--24h">
-                                                                    <span class="visually-hidden">Статус: </span>
-                                                                    Лидер скорости за 24 часа
-                                                                </span>
-                                                            {% endif %}
-                                                            {% if isMostRequested %}
-                                                                <span class="leader-badge leader-badge--trophy">
-                                                                    <svg class="leader-icon leader-icon--trophy" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor">
-                                                                        <path d="M7 3h10v2h3v4a4 4 0 0 1-4 4h-.4A6 6 0 0 1 13 15.9V19h3v2H8v-2h3v-3.1A6 6 0 0 1 8.4 13H8a4 4 0 0 1-4-4V5h3V3Zm0 4H6v2a2 2 0 0 0 2 2V7H7Zm10 0v4a2 2 0 0 0 2-2V7h-2Z"/>
-                                                                    </svg>
-                                                                    <span class="visually-hidden">Статус: </span>
-                                                                    Больше всего запросов
-                                                                </span>
-                                                            {% endif %}
+                                                    {% if isMostRequested %}
+                                                        <span class="leader-trophy" role="img" aria-label="Лидер по числу запросов">
+                                                            <svg class="leader-icon leader-icon--trophy" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="currentColor">
+                                                                <path d="M7 3h10v2h3v4a4 4 0 0 1-4 4h-.4A6 6 0 0 1 13 15.9V19h3v2H8v-2h3v-3.1A6 6 0 0 1 8.4 13H8a4 4 0 0 1-4-4V5h3V3Zm0 4H6v2a2 2 0 0 0 2 2V7H7Zm10 0v4a2 2 0 0 0 2-2V7h-2Z"/>
+                                                            </svg>
                                                         </span>
                                                     {% endif %}
                                                 </th>
@@ -194,42 +177,62 @@
                         </div>
                     {% endif %}
                 </section>
+                {% if loop.first %}
+                    <section class="speed-section legend-section" aria-labelledby="legend-title">
+                        <h2 id="legend-title">Легенда</h2>
+                        <ul class="legend-list">
+                            <li>
+                                <span class="legend-swatch legend-swatch--all" aria-hidden="true"></span>
+                                <span>Зелёный квадратик — лидер скорости за всё время</span>
+                            </li>
+                            <li>
+                                <span class="legend-swatch legend-swatch--24h" aria-hidden="true"></span>
+                                <span>Синий квадратик — лидер скорости за 24 часа</span>
+                            </li>
+                            <li>
+                                <span class="legend-trophy" aria-hidden="true">
+                                    <svg class="leader-icon leader-icon--trophy" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="currentColor">
+                                        <path d="M7 3h10v2h3v4a4 4 0 0 1-4 4h-.4A6 6 0 0 1 13 15.9V19h3v2H8v-2h3v-3.1A6 6 0 0 1 8.4 13H8a4 4 0 0 1-4-4V5h3V3Zm0 4H6v2a2 2 0 0 0 2 2V7H7Zm10 0v4a2 2 0 0 0 2-2V7h-2Z"/>
+                                    </svg>
+                                </span>
+                                <span>Жёлтый кубок — лидер по числу запросов</span>
+                            </li>
+                        </ul>
+                    </section>
+                    {% if terms.entries is not empty %}
+                        <section class="speed-section glossary-section" aria-labelledby="glossary-title">
+                            <h2 id="glossary-title">Справочник обозначений</h2>
+                            <div class="table-wrap">
+                                <table class="speed-table glossary-table">
+                                    <caption>Расшифровка обозначений в колонке «Модификация» и параметров модели.</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Обозначение</th>
+                                            <th scope="col">Расшифровка</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for entry in terms.entries %}
+                                            <tr>
+                                                <th scope="row">{{ entry.label }}</th>
+                                                <td data-label="Расшифровка">{{ entry.description }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                    {% endif %}
+                {% endif %}
             {% endfor %}
 
             <p class="note">
                 Верхняя таблица — агентская разработка, нижняя — чат; синтетические замеры и служебные проверки исключены.
                 Окна скользящие: 1 час, 24 часа, 30 дней, всё время.
-                В агентской таблице светло-зелёный фон и подпись отмечают лидера скорости за 24 часа,
-                светло-синий — лидера за всё время (при совпадении показывается светло-синий),
-                значок кубка — модель с наибольшим числом запросов.
+                Значения цветных меток и обозначений модификаций — в легенде между таблицами.
                 «Тест 32k» — тёплая медиана decode на самом большом доступном контексте (приоритет 32k);
                 контекст указан рядом, прочерк означает отсутствие замера.
             </p>
-
-            {% if terms.entries is not empty %}
-                <section class="speed-section glossary-section" aria-labelledby="glossary-title">
-                    <h2 id="glossary-title">Справочник обозначений</h2>
-                    <div class="table-wrap">
-                        <table class="speed-table glossary-table">
-                            <caption>Расшифровка обозначений в колонке «Модификация» и параметров модели.</caption>
-                            <thead>
-                                <tr>
-                                    <th scope="col">Обозначение</th>
-                                    <th scope="col">Расшифровка</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for entry in terms.entries %}
-                                    <tr>
-                                        <th scope="row">{{ entry.label }}</th>
-                                        <td data-label="Расшифровка">{{ entry.description }}</td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-            {% endif %}
 
             <section class="speed-section disk-section" aria-labelledby="disk-models-title">
                 <h2 id="disk-models-title">Модели на диске (10 ТБ)</h2>
