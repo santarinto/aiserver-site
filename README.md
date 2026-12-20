@@ -50,6 +50,7 @@ bin/console debug:router
 - `BENCH_ALIASES_FILE` — путь к локальным алиасам сопоставления моделей с замерами; в репозитории только `config/bench_aliases.example.php`, реальный `config/bench_aliases.local.php` игнорируется git
 - `MODEL_PARAMS_FILE` — путь к локальному маппингу параметров моделей для колонки «Параметры»; в репозитории только `config/model_params.example.php`, реальный `config/model_params.local.php` игнорируется git
 - `NVIDIA_SMI_BIN` — путь к `nvidia-smi` для read-only чтения крупнейшего процесса в VRAM; пустое значение отключает этот опрос
+- `ENGINE_LABELS_FILE` — путь к локальным названиям движков для колонки «Движок»; в репозитории только `config/engine_labels.example.php`, реальный `config/engine_labels.local.php` игнорируется git
 
 ## Страница скорости инференса
 
@@ -74,6 +75,7 @@ GET /api/inference/speed?filter=all|agent|chat
   "models": [
     {
       "model": "qwen4-fast-sm75",
+      "engine": null,
       "parameters_b": 35.0,
       "periods": {
         "1h": {"decode_tps": 144.6, "requests": 1, "tokens": 116},
@@ -125,6 +127,12 @@ GET /api/inference/speed?filter=all|agent|chat
   отдаёт только старую схему `bench` без 32k-корзин. Сопоставление runtime-модели
   с моделью стенда задаётся локальными алиасами; недоступность источника
   бенчмарков не ломает основную таблицу (у моделей просто остаётся прочерк);
+- `engine` — движок модели для колонки «Движок» в таблице агентской
+  разработки: берётся из `stats.requests.engine` в ClickHouse и отображается
+  через встроенные и локальные названия (`ENGINE_LABELS_FILE`,
+  `config/engine_labels.local.php` на хосте); неизвестное значение
+  выводится безопасной короткой строкой, пустое — `null`/прочерк. Для чата
+  движок не заполняется;
 - `parameters_b` — число параметров модели в миллиардах для колонки
   «Параметры» (`35B`, `74B`, `9B`, прочерк при отсутствии данных). Источники по
   приоритету: локальный маппинг `MODEL_PARAMS_FILE` (`config/model_params.local.php`

@@ -4,6 +4,7 @@ namespace App\Service;
 
 use App\Benchmark\BenchmarkProviderInterface;
 use App\Classification\ClientClassifier;
+use App\Classification\EngineLabelResolver;
 use App\Classification\TrafficClass;
 use App\Dto\PeriodStats;
 use App\Dto\SnapshotError;
@@ -26,6 +27,7 @@ final class SpeedService
         private readonly CacheItemPoolInterface $cache,
         private readonly BenchmarkProviderInterface $benchmarks,
         private readonly ModelParametersProviderInterface $parameters,
+        private readonly EngineLabelResolver $engines,
     ) {
     }
 
@@ -85,6 +87,9 @@ final class SpeedService
         /** @var array<string, array<string, array{requests: int, tokens: float, seconds: float}>> $accumulators */
         $accumulators = [];
 
+        /** @var array<string, array<string, int>> $engineCounts */
+        $engineCounts = [];
+
         foreach ($samples as $sample) {
             $class = $this->classifier->classify($sample->client, $sample->source);
             if (TrafficClass::Ignore === $class) {
@@ -105,6 +110,11 @@ final class SpeedService
                     SpeedReport::PERIODS,
                     ['requests' => 0, 'tokens' => 0.0, 'seconds' => 0.0],
                 );
+            }
+
+            if (null !== $sample->engine && '' !== trim($sample->engine)) {
+                $slug = trim($sample->engine);
+                $engineCounts[$sample->model][$slug] = ($engineCounts[$sample->model][$slug] ?? 0) + 1;
             }
 
             $timestamp = $sample->timestamp->getTimestamp();
@@ -165,11 +175,16 @@ final class SpeedService
 
         $rows = [];
         foreach ($models as $item) {
+            $counts = $engineCounts[$item['model']] ?? [];
+            arsort($counts);
+            $rawEngine = [] === $counts ? null : (string) array_key_first($counts);
+
             $rows[] = new SpeedModelRow(
                 $item['model'],
                 $item['periods'],
                 $benchmarks[$item['model']] ?? null,
                 $parameters[$item['model']] ?? null,
+                $this->engines->label($rawEngine),
             );
         }
 

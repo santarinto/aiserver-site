@@ -39,3 +39,4 @@ GEMINI.md
 /config/client_rules.local.php
 /config/bench_aliases.local.php
 /config/model_params.local.php
+/config/engine_labels.local.php

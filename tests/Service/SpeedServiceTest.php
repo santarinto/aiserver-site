@@ -4,6 +4,7 @@ namespace App\Tests\Service;
 
 use App\Benchmark\BenchmarkProviderInterface;
 use App\Classification\ClientClassifier;
+use App\Classification\EngineLabelResolver;
 use App\Dto\BenchmarkTest;
 use App\Dto\InferenceSample;
 use App\Dto\SpeedFilter;
@@ -34,7 +35,7 @@ final class SpeedServiceTest extends TestCase
             $this->sample('stats_requests', 'model-gamma', 'smoke-probe', $now, 600, 1000, 1.0),
             $this->sample('chat_history', 'model-delta', 'web-chat', $now, 31 * 86400, 50, 5.0),
         ]));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver());
 
         $report = $service->report(SpeedFilter::All, $now);
         $encoded = $report->jsonSerialize();
@@ -77,6 +78,30 @@ final class SpeedServiceTest extends TestCase
         self::assertSame(3, $repository->calls);
     }
 
+    public function testChoosesDominantEngineAndMapsItsLabel(): void
+    {
+        $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
+        $repository = new FakeSpeedRepository(SpeedSamplesResult::ok([
+            $this->sample('stats_requests', 'model-alpha', 'agent-cli', $now, 600, 100, 2.0, 'maya'),
+            $this->sample('stats_requests', 'model-alpha', 'agent-cli', $now, 500, 100, 2.0, 'maya'),
+            $this->sample('stats_requests', 'model-alpha', 'agent-cli', $now, 400, 100, 2.0, 'llama-server'),
+            $this->sample('stats_requests', 'model-beta', 'agent-cli', $now, 300, 100, 2.0, 'llama-server'),
+        ]));
+        $service = new SpeedService(
+            $repository,
+            new ClientClassifier(self::RULES),
+            new ArrayAdapter(),
+            new FakeBenchmarkProvider(),
+            new FakeModelParametersProvider(),
+            new EngineLabelResolver(),
+        );
+
+        $encoded = $service->report(SpeedFilter::Agent, $now)->jsonSerialize();
+
+        self::assertSame('project-maya', $encoded['models'][0]['engine']);
+        self::assertSame('llama.cpp', $encoded['models'][1]['engine']);
+    }
+
     public function testSortsModelsByAllTimeTokensDescending(): void
     {
         $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
@@ -86,7 +111,7 @@ final class SpeedServiceTest extends TestCase
             $this->sample('stats_requests', 'many-requests-small-tokens', 'agent-cli', $now, 400, 10, 1.0),
             $this->sample('stats_requests', 'one-request-large-tokens', 'agent-cli', $now, 300, 5000, 10.0),
         ]));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver());
 
         $encoded = $service->report(SpeedFilter::All, $now)->jsonSerialize();
 
@@ -104,7 +129,7 @@ final class SpeedServiceTest extends TestCase
         $repository = new FakeSpeedRepository(SpeedSamplesResult::ok([
             $this->sample('stats_requests', 'model-alpha', 'agent-cli', $now, 600, 100, 2.0),
         ]));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver());
 
         $first = $service->report(SpeedFilter::Agent, $now);
         $second = $service->report(SpeedFilter::Agent, $now);
@@ -118,7 +143,7 @@ final class SpeedServiceTest extends TestCase
     {
         $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
         $repository = new FakeSpeedRepository(SpeedSamplesResult::failure('unavailable', 'ClickHouse is unavailable'));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver());
 
         $report = $service->report(SpeedFilter::All, $now);
 
@@ -147,6 +172,7 @@ final class SpeedServiceTest extends TestCase
             new ArrayAdapter(),
             $benchmarkProvider,
             new FakeModelParametersProvider(),
+            new EngineLabelResolver(),
         );
 
         $first = $service->report(SpeedFilter::All, $now)->jsonSerialize();
@@ -165,6 +191,7 @@ final class SpeedServiceTest extends TestCase
             new ArrayAdapter(),
             new FakeBenchmarkProvider([], true),
             new FakeModelParametersProvider(),
+            new EngineLabelResolver(),
         )->report(SpeedFilter::All, $now);
 
         self::assertTrue($failing->ok);
@@ -184,6 +211,7 @@ final class SpeedServiceTest extends TestCase
             new ArrayAdapter(),
             new FakeBenchmarkProvider(),
             new FakeModelParametersProvider(['model-alpha' => 35.0]),
+            new EngineLabelResolver(),
         );
 
         $encoded = $service->report(SpeedFilter::All, $now)->jsonSerialize();
@@ -195,6 +223,7 @@ final class SpeedServiceTest extends TestCase
             new ArrayAdapter(),
             new FakeBenchmarkProvider(),
             new FakeModelParametersProvider([], true),
+            new EngineLabelResolver(),
         )->report(SpeedFilter::All, $now);
 
         self::assertTrue($failing->ok);
@@ -210,6 +239,7 @@ final class SpeedServiceTest extends TestCase
         int $secondsAgo,
         float $tokens,
         float $decodeSeconds,
+        ?string $engine = null,
     ): InferenceSample {
         return new InferenceSample(
             source: $source,
@@ -218,6 +248,7 @@ final class SpeedServiceTest extends TestCase
             client: $client,
             tokens: $tokens,
             decodeSeconds: $decodeSeconds,
+            engine: $engine,
         );
     }
 }

@@ -5,6 +5,7 @@
       "ts": "1766100000",
       "model": "model-a",
       "client": "agent-cli",
+      "engine": "llama.cpp",
       "tokens": "100",
       "decode_seconds": "2.5"
     },
@@ -13,6 +14,7 @@
       "ts": "1766100001",
       "model": "model-b",
       "client": "web-chat",
+      "engine": "",
       "tokens": "64",
       "decode_seconds": "1.0"
     }

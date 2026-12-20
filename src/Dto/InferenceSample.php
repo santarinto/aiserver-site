@@ -13,6 +13,7 @@ final readonly class InferenceSample
         public ?string $client,
         public float $tokens,
         public float $decodeSeconds,
+        public ?string $engine = null,
     ) {
     }
 }

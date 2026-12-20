@@ -16,6 +16,7 @@ SELECT 'stats_requests' AS source,
        toUnixTimestamp(ts) AS ts,
        model AS model,
        client AS client,
+       engine AS engine,
        toFloat64(completion_tokens) AS tokens,
        toFloat64(completion_tokens) / toFloat64(decode_tps) AS decode_seconds
 FROM stats.requests
@@ -30,6 +31,7 @@ SELECT 'chat_history' AS source,
        toUnixTimestamp(created_at) AS ts,
        model_name AS model,
        client AS client,
+       '' AS engine,
        toFloat64(predicted_n) AS tokens,
        toFloat64(predicted_ms) / 1000.0 AS decode_seconds
 FROM localmind.chat_history
@@ -78,6 +80,9 @@ SQL;
                 }
 
                 $client = array_key_exists('client', $row) && null !== $row['client'] ? (string) $row['client'] : null;
+                $engine = array_key_exists('engine', $row) && is_string($row['engine']) && '' !== trim($row['engine'])
+                    ? trim($row['engine'])
+                    : null;
                 $samples[] = new InferenceSample(
                     source: $source,
                     timestamp: (new DateTimeImmutable('@'.(int) $timestamp))->setTimezone(new DateTimeZone('UTC')),
@@ -85,6 +90,7 @@ SQL;
                     client: $client,
                     tokens: (float) $tokens,
                     decodeSeconds: (float) $decodeSeconds,
+                    engine: $engine,
                 );
             }
         } catch (Throwable) {
