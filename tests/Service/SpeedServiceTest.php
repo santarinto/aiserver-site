@@ -2,7 +2,9 @@
 
 namespace App\Tests\Service;
 
+use App\Benchmark\BenchmarkProviderInterface;
 use App\Classification\ClientClassifier;
+use App\Dto\BenchmarkTest;
 use App\Dto\InferenceSample;
 use App\Dto\SpeedFilter;
 use App\Dto\SpeedSamplesResult;
@@ -31,7 +33,7 @@ final class SpeedServiceTest extends TestCase
             $this->sample('stats_requests', 'model-gamma', 'smoke-probe', $now, 600, 1000, 1.0),
             $this->sample('chat_history', 'model-delta', 'web-chat', $now, 31 * 86400, 50, 5.0),
         ]));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider());
 
         $report = $service->report(SpeedFilter::All, $now);
         $encoded = $report->jsonSerialize();
@@ -83,7 +85,7 @@ final class SpeedServiceTest extends TestCase
             $this->sample('stats_requests', 'many-requests-small-tokens', 'agent-cli', $now, 400, 10, 1.0),
             $this->sample('stats_requests', 'one-request-large-tokens', 'agent-cli', $now, 300, 5000, 10.0),
         ]));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider());
 
         $encoded = $service->report(SpeedFilter::All, $now)->jsonSerialize();
 
@@ -101,7 +103,7 @@ final class SpeedServiceTest extends TestCase
         $repository = new FakeSpeedRepository(SpeedSamplesResult::ok([
             $this->sample('stats_requests', 'model-alpha', 'agent-cli', $now, 600, 100, 2.0),
         ]));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider());
 
         $first = $service->report(SpeedFilter::Agent, $now);
         $second = $service->report(SpeedFilter::Agent, $now);
@@ -115,7 +117,7 @@ final class SpeedServiceTest extends TestCase
     {
         $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
         $repository = new FakeSpeedRepository(SpeedSamplesResult::failure('unavailable', 'ClickHouse is unavailable'));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider());
 
         $report = $service->report(SpeedFilter::All, $now);
 
@@ -127,6 +129,44 @@ final class SpeedServiceTest extends TestCase
 
         $service->report(SpeedFilter::All, $now);
         self::assertSame(2, $repository->calls);
+    }
+
+    public function testAttachesBenchmarkAndSurvivesProviderFailure(): void
+    {
+        $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
+        $repository = new FakeSpeedRepository(SpeedSamplesResult::ok([
+            $this->sample('stats_requests', 'model-alpha', 'agent-cli', $now, 600, 100, 2.0),
+        ]));
+        $benchmarkProvider = new FakeBenchmarkProvider([
+            'model-alpha' => new BenchmarkTest(42.5, '32k', 33000),
+        ]);
+        $service = new SpeedService(
+            $repository,
+            new ClientClassifier(self::RULES),
+            new ArrayAdapter(),
+            $benchmarkProvider,
+        );
+
+        $first = $service->report(SpeedFilter::All, $now)->jsonSerialize();
+        $second = $service->report(SpeedFilter::All, $now)->jsonSerialize();
+
+        self::assertSame(
+            ['decode_tps' => 42.5, 'context' => '32k', 'prompt_tokens' => 33000],
+            $first['models'][0]['benchmark'],
+        );
+        self::assertSame($first['models'][0]['benchmark'], $second['models'][0]['benchmark']);
+        self::assertSame(1, $benchmarkProvider->calls);
+
+        $failing = new SpeedService(
+            $repository,
+            new ClientClassifier(self::RULES),
+            new ArrayAdapter(),
+            new FakeBenchmarkProvider([], true),
+        )->report(SpeedFilter::All, $now);
+
+        self::assertTrue($failing->ok);
+        self::assertCount(1, $failing->models);
+        self::assertNull($failing->jsonSerialize()['models'][0]['benchmark']);
     }
 
     private function sample(
@@ -163,5 +203,34 @@ final class FakeSpeedRepository implements SpeedRepositoryInterface
         ++$this->calls;
 
         return $this->result;
+    }
+}
+
+final class FakeBenchmarkProvider implements BenchmarkProviderInterface
+{
+    public int $calls = 0;
+
+    /**
+     * @param array<string, BenchmarkTest> $benchmarks
+     */
+    public function __construct(
+        private readonly array $benchmarks = [],
+        private readonly bool $fail = false,
+    ) {
+    }
+
+    public function findForModels(array $models): array
+    {
+        ++$this->calls;
+        if ($this->fail) {
+            throw new \RuntimeException('benchmark source is unavailable');
+        }
+
+        $result = [];
+        foreach ($models as $model) {
+            $result[$model] = $this->benchmarks[$model] ?? null;
+        }
+
+        return $result;
     }
 }

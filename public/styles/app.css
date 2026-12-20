@@ -230,6 +230,12 @@ a {
     font-size: 0.8125rem;
 }
 
+.bench-context {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8125rem;
+}
+
 .muted {
     color: var(--muted);
 }

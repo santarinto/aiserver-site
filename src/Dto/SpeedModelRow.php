@@ -12,11 +12,12 @@ final readonly class SpeedModelRow implements JsonSerializable
     public function __construct(
         public string $model,
         public array $periods,
+        public ?BenchmarkTest $benchmark = null,
     ) {
     }
 
     /**
-     * @return array{model: string, periods: array<string, array{decode_tps: ?float, requests: int, tokens: int}>}
+     * @return array{model: string, periods: array<string, array{decode_tps: ?float, requests: int, tokens: int}>, benchmark: ?array{decode_tps: float, context: string, prompt_tokens: ?int}}
      */
     public function jsonSerialize(): array
     {
@@ -28,6 +29,7 @@ final readonly class SpeedModelRow implements JsonSerializable
         return [
             'model' => $this->model,
             'periods' => $periods,
+            'benchmark' => $this->benchmark?->jsonSerialize(),
         ];
     }
 
@@ -42,6 +44,11 @@ final readonly class SpeedModelRow implements JsonSerializable
             $periods[$period] = PeriodStats::fromArray(is_array($raw) ? $raw : []);
         }
 
-        return new self((string) ($data['model'] ?? ''), $periods);
+        $benchmark = null;
+        if (isset($data['benchmark']) && is_array($data['benchmark'])) {
+            $benchmark = BenchmarkTest::fromArray($data['benchmark']);
+        }
+
+        return new self((string) ($data['model'] ?? ''), $periods, $benchmark);
     }
 }

@@ -22,5 +22,11 @@ services:
     App\Service\SpeedRepositoryInterface:
         alias: App\Service\ClickHouseSpeedRepository
 
+    App\Benchmark\BenchmarkMeasurementSourceInterface:
+        alias: App\Benchmark\SpeedbenchMeasurementSource
+
+    App\Benchmark\BenchmarkProviderInterface:
+        alias: App\Benchmark\SpeedbenchBenchmarkProvider
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

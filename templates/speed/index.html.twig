@@ -36,6 +36,7 @@
                                 {% for period in periods %}
                                     <th scope="col">{{ period_labels[period] }}</th>
                                 {% endfor %}
+                                <th scope="col">Тест 32k</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -55,6 +56,14 @@
                                             {% endif %}
                                         </td>
                                     {% endfor %}
+                                    <td data-label="Тест 32k">
+                                        {% if row.benchmark is not null %}
+                                            <span class="speed-value">{{ row.benchmark.decodeTps|number_format(1, '.', ' ') }} tok/s</span>
+                                            <span class="bench-context">{{ row.benchmark.context }}</span>
+                                        {% else %}
+                                            <span class="muted">—</span>
+                                        {% endif %}
+                                    </td>
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -66,6 +75,8 @@
                 «Всё» — агентская разработка и чат; синтетические замеры и служебные проверки исключены.
                 «Чат» — запросы через чатовый гейт; «Агентская разработка» — рабочий агентский трафик.
                 Окна скользящие: 1 час, 24 часа, 30 дней, всё время.
+                «Тест 32k» — тёплая медиана decode на самом большом доступном контексте (приоритет 32k);
+                контекст указан рядом, прочерк означает отсутствие замера.
             </p>
         </main>
 

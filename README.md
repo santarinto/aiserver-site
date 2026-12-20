@@ -46,6 +46,8 @@ bin/console debug:router
 - `AI_API_TOKEN` — Bearer-токен для `/v1/status`; хранится только на хосте и не попадает в ответы
 - `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` — доступ к существующему ClickHouse; заполняются только в локальном `.env.local` на хосте
 - `CLIENT_RULES_FILE` — путь к локальным правилам разметки клиентов; в репозитории лежит только `config/client_rules.example.php`, реальный `config/client_rules.local.php` игнорируется git
+- `BENCH_DATABASE_URL` — URL/DSN источника бенчмарков (Postgres `speedbench`); заполняется только в локальном `.env.local`, в публичных файлах пустой плейсхолдер
+- `BENCH_ALIASES_FILE` — путь к локальным алиасам сопоставления моделей с замерами; в репозитории только `config/bench_aliases.example.php`, реальный `config/bench_aliases.local.php` игнорируется git
 
 ## Страница скорости инференса
 
@@ -72,6 +74,11 @@ GET /api/inference/speed?filter=all|agent|chat
         "24h": {"decode_tps": 168.89, "requests": 76, "tokens": 15000},
         "30d": {"decode_tps": 168.89, "requests": 76, "tokens": 15000},
         "all": {"decode_tps": 168.89, "requests": 76, "tokens": 15000}
+      },
+      "benchmark": {
+        "decode_tps": 68.0,
+        "context": "32k",
+        "prompt_tokens": 34470
       }
     }
   ],
@@ -82,7 +89,11 @@ GET /api/inference/speed?filter=all|agent|chat
 Правила расчёта:
 
 - средняя скорость — взвешенная по сгенерированным токенам
-  (`sum(tokens) / sum(time)`), рядом отдаётся число запросов;
+  (`sum(tokens) / sum(time)`), рядом отдаётся число запросов и токенов;
+- модели сортируются по убыванию суммарного объёма выданных токенов за всё
+  время (`all.tokens`), при равенстве — по числу запросов и имени; в таблице
+  отдельные колонки «Запросов» и «Токенов» за всё время (токены в формате
+  `1.64M` / `110k`);
 - окна скользящие от текущего UTC: 1 час, 24 часа, 30 дней и всё время;
   в интерфейсе время расчёта показывается в `Europe/Moscow`;
 - источник — ClickHouse: `stats.requests` (прокси-трафик с `decode_tps`) и
@@ -98,7 +109,16 @@ GET /api/inference/speed?filter=all|agent|chat
   `config/client_rules.example.php`;
 - при недоступном ClickHouse API отвечает `status: "error"`, `models: []` и
   `errors[]`, не подменяя отсутствие данных нулями; успешный отчёт кэшируется
-  на 60 секунд.
+  на 60 секунд;
+- `benchmark` — тестовая скорость decode tok/s (тёплая медиана замеров) для
+  самого большого доступного контекстного промта: приоритетно `32k`, иначе
+  другой доступный контекст с явной подписью `context` (`4k`, `16k`, `short`,
+  `100k`), при отсутствии замера — `null`/прочерк;
+- источник тестовых замеров — Postgres-схема `speedbench`
+  (`speedbench.prompt_results` + `speedbench.prompts`); старый `/bench/api`
+  отдаёт только старую схему `bench` без 32k-корзин. Сопоставление runtime-модели
+  с моделью стенда задаётся локальными алиасами; недоступность источника
+  бенчмарков не ломает основную таблицу (у моделей просто остаётся прочерк).
 
 ## Контракт снимка
 

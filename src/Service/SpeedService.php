@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Benchmark\BenchmarkProviderInterface;
 use App\Classification\ClientClassifier;
 use App\Classification\TrafficClass;
 use App\Dto\PeriodStats;
@@ -22,6 +23,7 @@ final class SpeedService
         private readonly SpeedRepositoryInterface $repository,
         private readonly ClientClassifier $classifier,
         private readonly CacheItemPoolInterface $cache,
+        private readonly BenchmarkProviderInterface $benchmarks,
     ) {
     }
 
@@ -115,7 +117,7 @@ final class SpeedService
             }
         }
 
-        $rows = [];
+        $models = [];
         foreach ($accumulators as $model => $periodsAcc) {
             $periods = [];
             foreach (SpeedReport::PERIODS as $period) {
@@ -129,22 +131,38 @@ final class SpeedService
                     tokens: (int) round($acc['tokens']),
                 );
             }
-            $rows[] = new SpeedModelRow((string) $model, $periods);
+            $models[] = ['model' => (string) $model, 'periods' => $periods];
         }
 
-        usort($rows, static function (SpeedModelRow $a, SpeedModelRow $b): int {
-            $byTokens = $b->periods['all']->tokens <=> $a->periods['all']->tokens;
+        usort($models, static function (array $a, array $b): int {
+            $byTokens = $b['periods']['all']->tokens <=> $a['periods']['all']->tokens;
             if (0 !== $byTokens) {
                 return $byTokens;
             }
 
-            $byRequests = $b->periods['all']->requests <=> $a->periods['all']->requests;
+            $byRequests = $b['periods']['all']->requests <=> $a['periods']['all']->requests;
             if (0 !== $byRequests) {
                 return $byRequests;
             }
 
-            return strcmp($a->model, $b->model);
+            return strcmp($a['model'], $b['model']);
         });
+
+        $modelNames = array_column($models, 'model');
+        try {
+            $benchmarks = $this->benchmarks->findForModels($modelNames);
+        } catch (Throwable) {
+            $benchmarks = [];
+        }
+
+        $rows = [];
+        foreach ($models as $item) {
+            $rows[] = new SpeedModelRow(
+                $item['model'],
+                $item['periods'],
+                $benchmarks[$item['model']] ?? null,
+            );
+        }
 
         return new SpeedReport($now, $filter, $rows);
     }
