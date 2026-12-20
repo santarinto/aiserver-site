@@ -82,8 +82,10 @@ final class SpeedTemplateTest extends KernelTestCase
         self::assertNotFalse($glossary);
         self::assertNotFalse($chat);
         self::assertTrue($agent < $legend && $legend < $glossary && $glossary < $chat);
-        self::assertStringContainsString('Зелёный квадратик — лидер скорости за всё время', $html);
-        self::assertStringContainsString('Синий квадратик — лидер скорости за 24 часа', $html);
+        self::assertStringContainsString('Лидер скорости за всё время', $html);
+        self::assertStringContainsString('Лидер скорости за 24 часа', $html);
+        self::assertStringNotContainsString('Зелёный квадратик', $html);
+        self::assertStringNotContainsString('Синий квадратик', $html);
     }
 
     public function testHighlightsOnlyAgentLeadersWithPriorityAndAccessibleLabels(): void
@@ -130,9 +132,12 @@ final class SpeedTemplateTest extends KernelTestCase
         self::assertStringNotContainsString('Больше всего запросов', $html);
         self::assertStringContainsString('leader-icon--trophy', $html);
         self::assertStringContainsString('role="img" aria-label="Лидер по числу запросов"', $html);
-        self::assertStringContainsString('Зелёный квадратик — лидер скорости за всё время', $html);
-        self::assertStringContainsString('Синий квадратик — лидер скорости за 24 часа', $html);
-        self::assertStringContainsString('Жёлтый кубок — лидер по числу запросов', $html);
+        self::assertStringContainsString('Лидер скорости за всё время', $html);
+        self::assertStringContainsString('Лидер скорости за 24 часа', $html);
+        self::assertStringContainsString('Лидер по числу запросов', $html);
+        self::assertStringNotContainsString('Зелёный квадратик', $html);
+        self::assertStringNotContainsString('Синий квадратик', $html);
+        self::assertStringNotContainsString('Жёлтый кубок', $html);
     }
 
     private function row(string $model, float $decode24h, float $decodeAll, int $requests): SpeedModelRow
