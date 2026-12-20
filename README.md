@@ -26,6 +26,14 @@ php -S localhost:8000 -t public
 composer test
 ```
 
+## Выкат
+
+После изменения кода пересоберите prod-кэш:
+
+```sh
+make deploy
+```
+
 ## Консоль Symfony
 
 ```sh
