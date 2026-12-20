@@ -1,0 +1,146 @@
+<?php
+
+namespace App\Tests\Service;
+
+use App\Classification\ClientClassifier;
+use App\Dto\InferenceSample;
+use App\Dto\SpeedFilter;
+use App\Dto\SpeedSamplesResult;
+use App\Service\SpeedRepositoryInterface;
+use App\Service\SpeedService;
+use DateTimeImmutable;
+use DateTimeZone;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+
+final class SpeedServiceTest extends TestCase
+{
+    private const array RULES = [
+        'ignore' => ['bench', '*-bench', '*probe*', '*smoke*', '*check*'],
+        'chat' => ['web-chat'],
+        'chat_sources' => ['chat_history'],
+    ];
+
+    public function testAggregatesWeightedSpeedByModelPeriodAndFilter(): void
+    {
+        $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
+        $repository = new FakeSpeedRepository(SpeedSamplesResult::ok([
+            $this->sample('chat_history', 'model-alpha', 'web-chat', $now, 1800, 900, 3.0),
+            $this->sample('chat_history', 'model-alpha', 'web-chat', $now, 7200, 100, 2.0),
+            $this->sample('stats_requests', 'model-beta', 'agent-cli', $now, 2 * 86400, 600, 4.0),
+            $this->sample('stats_requests', 'model-gamma', 'smoke-probe', $now, 600, 1000, 1.0),
+            $this->sample('chat_history', 'model-delta', 'web-chat', $now, 31 * 86400, 50, 5.0),
+        ]));
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter());
+
+        $report = $service->report(SpeedFilter::All, $now);
+        $encoded = $report->jsonSerialize();
+
+        self::assertSame('ok', $encoded['status']);
+        self::assertSame('2026-12-20T12:00:00Z', $encoded['generated_at']);
+        self::assertSame('20.12.2026 15:00:00', $report->generatedAtMoscow());
+        self::assertSame('all', $encoded['filter']);
+        self::assertSame(['1h', '24h', '30d', 'all'], $encoded['periods']);
+        self::assertSame(['model-alpha', 'model-beta', 'model-delta'], array_column($encoded['models'], 'model'));
+
+        $alpha = $encoded['models'][0]['periods'];
+        self::assertSame(300.0, $alpha['1h']['decode_tps']);
+        self::assertSame(1, $alpha['1h']['requests']);
+        self::assertSame(900, $alpha['1h']['tokens']);
+        self::assertSame(200.0, $alpha['24h']['decode_tps']);
+        self::assertSame(2, $alpha['24h']['requests']);
+        self::assertSame(1000, $alpha['24h']['tokens']);
+        self::assertSame(200.0, $alpha['30d']['decode_tps']);
+        self::assertSame(200.0, $alpha['all']['decode_tps']);
+
+        $beta = $encoded['models'][1]['periods'];
+        self::assertNull($beta['1h']['decode_tps']);
+        self::assertSame(0, $beta['1h']['requests']);
+        self::assertNull($beta['24h']['decode_tps']);
+        self::assertSame(150.0, $beta['30d']['decode_tps']);
+        self::assertSame(1, $beta['30d']['requests']);
+        self::assertSame(150.0, $beta['all']['decode_tps']);
+
+        $delta = $encoded['models'][2]['periods'];
+        self::assertNull($delta['30d']['decode_tps']);
+        self::assertSame(10.0, $delta['all']['decode_tps']);
+
+        $chat = $service->report(SpeedFilter::Chat, $now)->jsonSerialize();
+        self::assertSame(['model-alpha', 'model-delta'], array_column($chat['models'], 'model'));
+
+        $agent = $service->report(SpeedFilter::Agent, $now)->jsonSerialize();
+        self::assertSame(['model-beta'], array_column($agent['models'], 'model'));
+
+        self::assertSame(3, $repository->calls);
+    }
+
+    public function testCachesSuccessfulReportPerFilter(): void
+    {
+        $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
+        $repository = new FakeSpeedRepository(SpeedSamplesResult::ok([
+            $this->sample('stats_requests', 'model-alpha', 'agent-cli', $now, 600, 100, 2.0),
+        ]));
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter());
+
+        $first = $service->report(SpeedFilter::Agent, $now);
+        $second = $service->report(SpeedFilter::Agent, $now);
+
+        self::assertSame(1, $repository->calls);
+        self::assertSame($first->jsonSerialize(), $second->jsonSerialize());
+        self::assertSame(50.0, $second->jsonSerialize()['models'][0]['periods']['1h']['decode_tps']);
+    }
+
+    public function testRepositoryFailureReturnsErrorReportAndIsNotCached(): void
+    {
+        $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
+        $repository = new FakeSpeedRepository(SpeedSamplesResult::failure('unavailable', 'ClickHouse is unavailable'));
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter());
+
+        $report = $service->report(SpeedFilter::All, $now);
+
+        self::assertFalse($report->ok);
+        self::assertSame('error', $report->jsonSerialize()['status']);
+        self::assertSame([], $report->jsonSerialize()['models']);
+        self::assertSame('unavailable', $report->errors[0]->code);
+        self::assertSame('ClickHouse is unavailable', $report->errors[0]->message);
+
+        $service->report(SpeedFilter::All, $now);
+        self::assertSame(2, $repository->calls);
+    }
+
+    private function sample(
+        string $source,
+        string $model,
+        ?string $client,
+        DateTimeImmutable $now,
+        int $secondsAgo,
+        float $tokens,
+        float $decodeSeconds,
+    ): InferenceSample {
+        return new InferenceSample(
+            source: $source,
+            timestamp: $now->modify(sprintf('-%d seconds', $secondsAgo)),
+            model: $model,
+            client: $client,
+            tokens: $tokens,
+            decodeSeconds: $decodeSeconds,
+        );
+    }
+}
+
+final class FakeSpeedRepository implements SpeedRepositoryInterface
+{
+    public int $calls = 0;
+
+    public function __construct(
+        private readonly SpeedSamplesResult $result,
+    ) {
+    }
+
+    public function fetchSamples(): SpeedSamplesResult
+    {
+        ++$this->calls;
+
+        return $this->result;
+    }
+}

@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Dto;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use JsonSerializable;
+
+final readonly class SpeedReport implements JsonSerializable
+{
+    public const array PERIODS = ['1h', '24h', '30d', 'all'];
+
+    /**
+     * @param list<SpeedModelRow> $models
+     * @param list<SnapshotError> $errors
+     */
+    public function __construct(
+        public DateTimeImmutable $generatedAt,
+        public SpeedFilter $filter,
+        public array $models,
+        public array $errors = [],
+        public bool $ok = true,
+    ) {
+    }
+
+    public function generatedAtMoscow(): string
+    {
+        return $this->generatedAt
+            ->setTimezone(new DateTimeZone('Europe/Moscow'))
+            ->format('d.m.Y H:i:s');
+    }
+
+    /**
+     * @return array{status: string, generated_at: string, filter: string, periods: list<string>, models: list<array{model: string, periods: array<string, array{decode_tps: ?float, requests: int, tokens: int}>}>, errors: list<array{source: string, code: ?string, message: string}>}
+     */
+    public function jsonSerialize(): array
+    {
+        return [
+            'status' => $this->ok ? 'ok' : 'error',
+            'generated_at' => $this->generatedAt
+                ->setTimezone(new DateTimeZone('UTC'))
+                ->format('Y-m-d\TH:i:s\Z'),
+            'filter' => $this->filter->value,
+            'periods' => self::PERIODS,
+            'models' => array_map(
+                static fn (SpeedModelRow $row): array => $row->jsonSerialize(),
+                array_values($this->models),
+            ),
+            'errors' => array_map(
+                static fn (SnapshotError $error): array => $error->jsonSerialize(),
+                array_values($this->errors),
+            ),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    public static function fromArray(array $data): self
+    {
+        $models = [];
+        foreach ($data['models'] ?? [] as $rawModel) {
+            if (is_array($rawModel)) {
+                $models[] = SpeedModelRow::fromArray($rawModel);
+            }
+        }
+
+        $errors = [];
+        foreach ($data['errors'] ?? [] as $rawError) {
+            if (is_array($rawError)) {
+                $errors[] = SnapshotError::fromArray($rawError);
+            }
+        }
+
+        return new self(
+            generatedAt: new DateTimeImmutable((string) ($data['generated_at'] ?? 'now'), new DateTimeZone('UTC')),
+            filter: SpeedFilter::from((string) ($data['filter'] ?? SpeedFilter::All->value)),
+            models: $models,
+            errors: $errors,
+            ok: 'ok' === ($data['status'] ?? 'ok'),
+        );
+    }
+}
