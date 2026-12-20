@@ -1,0 +1,11 @@
+{
+  "meta": [
+    {"name": "model", "type": "String"},
+    {"name": "requests", "type": "UInt64"}
+  ],
+  "data": [
+    {"model": "qwen4-fast-sm75", "requests": "1"},
+    {"model": "glm-5.3-flash", "requests": "2"}
+  ],
+  "rows": 2
+}

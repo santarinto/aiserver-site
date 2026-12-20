@@ -34,3 +34,6 @@ GEMINI.md
 
 # Internal AI server documentation
 /BACKLOG.md
+
+# Server-local classification rules (public example is committed)
+/config/client_rules.local.php
