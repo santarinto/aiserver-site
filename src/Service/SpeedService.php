@@ -11,6 +11,7 @@ use App\Dto\SnapshotError;
 use App\Dto\SpeedFilter;
 use App\Dto\SpeedModelRow;
 use App\Dto\SpeedReport;
+use App\ModelFamilies\ModelFamilyResolverInterface;
 use App\Parameters\ModelMetadataProviderInterface;
 use App\Parameters\ModelParametersProviderInterface;
 use DateTimeImmutable;
@@ -32,6 +33,7 @@ final class SpeedService
         private readonly ModelParametersProviderInterface $parameters,
         private readonly EngineLabelResolver $engines,
         private readonly ModelMetadataProviderInterface $metadata,
+        private readonly ModelFamilyResolverInterface $families,
     ) {
     }
 
@@ -40,7 +42,7 @@ final class SpeedService
         $now = ($now ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))
             ->setTimezone(new DateTimeZone('UTC'));
 
-        $cacheKey = 'inference_speed_v3_'.$filter->value;
+        $cacheKey = 'inference_speed_v4_'.$filter->value;
         $item = $this->cache->getItem($cacheKey);
         if ($item->isHit()) {
             $cached = $item->get();
@@ -97,6 +99,9 @@ final class SpeedService
         /** @var array<string, array<string, int>> $quantCounts */
         $quantCounts = [];
 
+        /** @var array<string, array<string, true>> $modelSources */
+        $modelSources = [];
+
         foreach ($samples as $sample) {
             $class = $this->classifier->classify($sample->client, $sample->source);
             if (TrafficClass::Ignore === $class) {
@@ -118,6 +123,7 @@ final class SpeedService
                     ['requests' => 0, 'tokens' => 0.0, 'seconds' => 0.0],
                 );
             }
+            $modelSources[$sample->model][$sample->source] = true;
 
             if (null !== $sample->engine && '' !== trim($sample->engine)) {
                 $slug = trim($sample->engine);
@@ -192,9 +198,13 @@ final class SpeedService
         }
 
         try {
-            $baseModels = $this->metadata->findBaseModelsForModels($modelNames);
+            $sourcesByModel = array_map(
+                static fn (array $sources): array => array_keys($sources),
+                $modelSources,
+            );
+            $modelFamilies = $this->families->resolveModelFamilies($sourcesByModel);
         } catch (Throwable) {
-            $baseModels = [];
+            $modelFamilies = [];
         }
 
         $rows = [];
@@ -209,10 +219,10 @@ final class SpeedService
                 $quant = $this->resolveQuant($this->dominantQuant($quantCounts[$item['model']] ?? []));
             }
 
-            $baseModel = $baseModels[$item['model']] ?? null;
-            if (null === $baseModel || '' === trim($baseModel)) {
-                $baseModel = $item['model'];
-            }
+            $family = $modelFamilies[$item['model']] ?? null;
+            $baseModel = null !== $family && '' !== trim($family->family)
+                ? $family->family
+                : $item['model'];
 
             $rows[] = new SpeedModelRow(
                 $item['model'],
@@ -222,6 +232,7 @@ final class SpeedService
                 $this->engines->label($rawEngine),
                 $quant,
                 $baseModel,
+                $family?->label,
             );
         }
 

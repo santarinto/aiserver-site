@@ -14,7 +14,7 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 final class SpeedTemplateTest extends KernelTestCase
 {
-    public function testBothTablesGroupOriginalAndQuantVariantsAndShowQuantColumn(): void
+    public function testBothTablesShowVisibleFamilyHeadersAndIndentedShortVariantLabels(): void
     {
         self::bootKernel();
         $twig = self::getContainer()->get('twig');
@@ -45,15 +45,18 @@ final class SpeedTemplateTest extends KernelTestCase
             ],
         ]);
 
-        self::assertSame(2, substr_count($html, '<th scope="rowgroup" colspan="11">Agent-Base</th>')
-            + substr_count($html, '<th scope="rowgroup" colspan="10">Chat-Base</th>'));
-        self::assertSame(6, substr_count($html, 'data-label="Квант"'));
-        self::assertSame(2, substr_count($html, 'data-label="Квант">Оригинал<'));
-        self::assertSame(2, substr_count($html, 'data-label="Квант">Q4_K_M<'));
-        self::assertSame(2, substr_count($html, 'data-label="Квант">Q8_0<'));
-        foreach (['agent-original', 'agent-q4', 'agent-q8', 'chat-original', 'chat-q4', 'chat-q8'] as $model) {
-            self::assertStringContainsString('<th scope="row">'.$model.'</th>', $html);
-        }
+        self::assertSame(2, substr_count($html, '>Qwen4</th>'));
+        self::assertSame(1, substr_count($html, '<th scope="rowgroup" colspan="11">Qwen4</th>'));
+        self::assertSame(1, substr_count($html, '<th scope="rowgroup" colspan="10">Qwen4</th>'));
+        self::assertStringNotContainsString('Qwen4-35B-A3B</th>', $html);
+        self::assertSame(1, substr_count($html, 'title="qwen4-35b-a3b-vllm"'));
+        self::assertSame(2, substr_count($html, 'data-model-id="qwen4-fast-sm75">35B-A3B · Fast SM75<'));
+        self::assertStringContainsString('data-model-id="qwen4-35b-a3b-vllm">35B-A3B · vLLM<', $html);
+        self::assertSame(2, substr_count($html, 'data-model-id="qwen4-35b-a3b">35B-A3B<'));
+        self::assertSame(6, substr_count($html, '<tr class="model-variant">'));
+        self::assertStringContainsString('data-model-id="other-model">—<', $html);
+        self::assertSame(6, substr_count($html, 'data-label="Квант">'));
+        self::assertStringContainsString('padding-left: 2rem', (string) file_get_contents(__DIR__.'/../../public/styles/app.css'));
     }
 
     /**
@@ -66,12 +69,18 @@ final class SpeedTemplateTest extends KernelTestCase
             $periods[$period] = new PeriodStats(100.0, 1, 100);
         }
 
-        $base = 'agent' === $prefix ? 'Agent-Base' : 'Chat-Base';
+        if ('agent' === $prefix) {
+            return [
+                new SpeedModelRow('qwen4-35b-a3b', $periods, null, 35.0, null, 'UD-Q4_K_M', 'Qwen4', '35B-A3B'),
+                new SpeedModelRow('qwen4-35b-a3b-vllm', $periods, null, 35.0, null, null, 'Qwen4', '35B-A3B · vLLM'),
+                new SpeedModelRow('qwen4-fast-sm75', $periods, null, 35.0, null, null, 'Qwen4', '35B-A3B · Fast SM75'),
+            ];
+        }
 
         return [
-            new SpeedModelRow($prefix.'-original', $periods, null, 35.0, null, 'Оригинал', $base),
-            new SpeedModelRow($prefix.'-q4', $periods, null, 35.0, null, 'Q4_K_M', $base),
-            new SpeedModelRow($prefix.'-q8', $periods, null, 35.0, null, 'Q8_0', $base),
+            new SpeedModelRow('qwen4-35b-a3b', $periods, null, 35.0, null, 'UD-Q4_K_M', 'Qwen4', '35B-A3B'),
+            new SpeedModelRow('qwen4-fast-sm75', $periods, null, 35.0, null, null, 'Qwen4', '35B-A3B · Fast SM75'),
+            new SpeedModelRow('other-model', $periods, null, 9.0, null, 'Q8_0', 'other-model', null),
         ];
     }
 }

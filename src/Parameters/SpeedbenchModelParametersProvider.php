@@ -23,8 +23,6 @@ final class SpeedbenchModelParametersProvider implements ModelParametersProvider
      */
     private ?array $localMapping = null;
 
-    private const array VARIANT_SUFFIXES = ['-unsloth-ud', '-fast-sm75', '-vllm', '-24gb', '-ud'];
-
     public function __construct(
         private readonly ModelMetadataSourceInterface $source,
         #[Autowire('%env(BENCH_ALIASES_FILE)%')]
@@ -95,128 +93,6 @@ final class SpeedbenchModelParametersProvider implements ModelParametersProvider
         }
 
         return $result;
-    }
-
-    public function findBaseModelsForModels(array $models): array
-    {
-        $result = [];
-        if ([] === $models) {
-            return $result;
-        }
-
-        try {
-            $metadata = $this->metadata();
-        } catch (Throwable) {
-            $metadata = [];
-        }
-
-        try {
-            $aliases = $this->aliases();
-        } catch (Throwable) {
-            $aliases = [];
-        }
-
-        $nameBases = [];
-        $familyBases = [];
-        foreach ($metadata as $candidate) {
-            $base = $this->baseFromMetadata($candidate);
-            $baseKey = $this->normalize($base);
-            if ('' !== $baseKey) {
-                $nameBases[$baseKey] ??= $base;
-            }
-            $familyKey = $this->normalize($candidate->family);
-            if ('' !== $familyKey) {
-                $familyBases[$familyKey][$base] = ($familyBases[$familyKey][$base] ?? 0) + 1;
-            }
-        }
-
-        $aliasBases = [];
-        foreach (array_keys($aliases) as $runtimeModel) {
-            $matched = $this->matchMetadata($runtimeModel, $metadata, $aliases);
-            if (null !== $matched) {
-                $aliasBases[$runtimeModel] = $this->baseFromMetadata($matched);
-            }
-        }
-
-        foreach ($models as $model) {
-            if (isset($aliasBases[$model])) {
-                $result[$model] = $aliasBases[$model];
-                continue;
-            }
-
-            $matched = $this->matchMetadata($model, $metadata, $aliases);
-            if (null !== $matched) {
-                $result[$model] = $this->baseFromMetadata($matched);
-                continue;
-            }
-
-            $candidate = $this->stripVariantSuffix($model);
-            if (isset($aliasBases[$candidate])) {
-                $result[$model] = $aliasBases[$candidate];
-                continue;
-            }
-
-            $familyKey = $this->normalize($candidate);
-            if ('' !== $familyKey && isset($familyBases[$familyKey])) {
-                $result[$model] = $this->dominantBase($familyBases[$familyKey]);
-                continue;
-            }
-
-            $candidateKey = $this->normalize($candidate);
-            if ('' !== $candidateKey && isset($nameBases[$candidateKey])) {
-                $result[$model] = $nameBases[$candidateKey];
-                continue;
-            }
-
-            $result[$model] = $candidate;
-        }
-
-        return $result;
-    }
-
-    private function baseFromMetadata(ModelMetadata $metadata): string
-    {
-        $name = trim($metadata->name);
-        if ('' === $name) {
-            return trim($metadata->family);
-        }
-
-        $quant = trim($metadata->quant);
-        if ('' !== $quant) {
-            $name = (string) preg_replace('/\b'.preg_quote($quant, '/').'\b/iu', ' ', $name);
-        }
-        $name = (string) preg_replace('/\bMaya-[A-Za-z0-9_-]+\b/i', ' ', $name);
-        $name = (string) preg_replace('/\b(?:llama\.cpp|llama-server|llama)\b/i', ' ', $name);
-        $name = trim((string) preg_replace('/\s+/', ' ', $name));
-
-        return '' === $name ? trim($metadata->family) : $name;
-    }
-
-    private function stripVariantSuffix(string $model): string
-    {
-        $value = trim($model);
-        $original = $value;
-        do {
-            $before = $value;
-            foreach (self::VARIANT_SUFFIXES as $suffix) {
-                if (strlen($value) > strlen($suffix) && str_ends_with(strtolower($value), $suffix)) {
-                    $value = substr($value, 0, -strlen($suffix));
-                    break;
-                }
-            }
-        } while ($value !== $before);
-
-        return '' === $value ? $original : $value;
-    }
-
-    /**
-     * @param array<string, int> $bases
-     */
-    private function dominantBase(array $bases): string
-    {
-        arsort($bases);
-
-        return (string) array_key_first($bases);
     }
 
     /**

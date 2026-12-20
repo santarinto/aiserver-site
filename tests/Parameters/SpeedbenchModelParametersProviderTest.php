@@ -92,44 +92,6 @@ final class SpeedbenchModelParametersProviderTest extends TestCase
         self::assertNull($result['unknown-model']);
     }
 
-    public function testResolvesBaseModelsFromMetadataAliasesAndKnownVariantSuffixes(): void
-    {
-        $provider = $this->provider(
-            [
-                new ModelMetadata('GLM-5.3-Flash Maya-M', 'GLM-5.3-Flash', 'IQ2_S', 'maya', 321.0),
-                new ModelMetadata('GLM-5.3-Flash Maya-M', 'GLM-5.3-Flash', 'Q2_K_S', 'llama-server', 321.0),
-                new ModelMetadata('Qwen4-35B-A3B', 'Qwen4', 'UD-Q4_K_M', 'llama-server', 35.0),
-                new ModelMetadata('Qwen4-35B-A3B', 'Qwen4', 'UD-Q6_K', 'llama-server', 35.0),
-                new ModelMetadata('Qwen4-35B-A3B-Uncensored', 'Qwen4', 'Q8_0', 'llama-server', 35.0),
-                new ModelMetadata('Qwen4', 'Qwen4', 'UD-IQ1_S', 'maya', 35.0),
-            ],
-            [
-                'qwen4-35b-a3b' => ['name' => 'Qwen4-35B-A3B', 'quant' => 'UD-Q4_K_M', 'engine' => 'llama-server'],
-                'glm-5.3-flash' => ['name' => 'GLM-5.3-Flash Maya-M', 'quant' => 'IQ2_S', 'engine' => 'maya'],
-            ],
-        );
-
-        $bases = $provider->findBaseModelsForModels([
-            'qwen4-35b-a3b',
-            'qwen4-35b-a3b-vllm',
-            'qwen4-fast-sm75',
-            'glm-5.3-flash',
-            'NVIDIA-Nemotron-3.5-Bolt-74B-A9B-UD',
-            'NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB',
-            'Qwen3-Coder-Next',
-            'qwen3.8-flash-next-unsloth-ud',
-        ]);
-
-        self::assertSame('Qwen4-35B-A3B', $bases['qwen4-35b-a3b']);
-        self::assertSame('Qwen4-35B-A3B', $bases['qwen4-35b-a3b-vllm']);
-        self::assertSame('Qwen4-35B-A3B', $bases['qwen4-fast-sm75']);
-        self::assertSame('GLM-5.3-Flash', $bases['glm-5.3-flash']);
-        self::assertSame('NVIDIA-Nemotron-3.5-Bolt-74B-A9B', $bases['NVIDIA-Nemotron-3.5-Bolt-74B-A9B-UD']);
-        self::assertSame('NVIDIA-Nemotron-3.5-Bolt-74B-A9B', $bases['NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB']);
-        self::assertSame('Qwen3-Coder-Next', $bases['Qwen3-Coder-Next']);
-        self::assertSame('qwen3.8-flash-next', $bases['qwen3.8-flash-next-unsloth-ud']);
-    }
-
     public function testMissingFilesDoNotThrow(): void
     {
         $provider = new SpeedbenchModelParametersProvider(

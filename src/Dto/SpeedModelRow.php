@@ -17,6 +17,7 @@ final readonly class SpeedModelRow implements JsonSerializable
         public ?string $engine = null,
         public ?string $quant = null,
         public ?string $baseModel = null,
+        public ?string $variantLabel = null,
     ) {
     }
 
@@ -28,6 +29,15 @@ final readonly class SpeedModelRow implements JsonSerializable
     public function baseModelLabel(): string
     {
         return $this->baseModel ?? $this->model;
+    }
+
+    public function displayLabel(): string
+    {
+        if (null !== $this->variantLabel && '' !== trim($this->variantLabel)) {
+            return trim($this->variantLabel);
+        }
+
+        return $this->baseModelLabel() === $this->model ? '—' : $this->model;
     }
 
     public function formattedParameters(): string
@@ -45,7 +55,7 @@ final readonly class SpeedModelRow implements JsonSerializable
     }
 
     /**
-     * @return array{model: string, base_model: string, quant: ?string, engine: ?string, parameters_b: ?float, periods: array<string, array{decode_tps: ?float, requests: int, tokens: int}>, benchmark: ?array{decode_tps: float, context: string, prompt_tokens: ?int}}
+     * @return array{model: string, base_model: string, variant_label: ?string, quant: ?string, engine: ?string, parameters_b: ?float, periods: array<string, array{decode_tps: ?float, requests: int, tokens: int}>, benchmark: ?array{decode_tps: float, context: string, prompt_tokens: ?int}}
      */
     public function jsonSerialize(): array
     {
@@ -57,6 +67,7 @@ final readonly class SpeedModelRow implements JsonSerializable
         return [
             'model' => $this->model,
             'base_model' => $this->baseModelLabel(),
+            'variant_label' => $this->variantLabel,
             'quant' => $this->quant,
             'engine' => $this->engine,
             'parameters_b' => $this->parametersB,
@@ -85,6 +96,7 @@ final readonly class SpeedModelRow implements JsonSerializable
         $engine = $data['engine'] ?? null;
         $quant = $data['quant'] ?? null;
         $baseModel = $data['base_model'] ?? null;
+        $variantLabel = $data['variant_label'] ?? null;
 
         return new self(
             (string) ($data['model'] ?? ''),
@@ -94,6 +106,7 @@ final readonly class SpeedModelRow implements JsonSerializable
             is_string($engine) && '' !== trim($engine) ? $engine : null,
             is_string($quant) && '' !== trim($quant) ? $quant : null,
             is_string($baseModel) && '' !== trim($baseModel) ? $baseModel : null,
+            is_string($variantLabel) && '' !== trim($variantLabel) ? $variantLabel : null,
         );
     }
 }

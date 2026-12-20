@@ -82,8 +82,8 @@
                                             <th scope="rowgroup" colspan="{{ columnCount }}">{{ group.baseModel }}</th>
                                         </tr>
                                         {% for row in group.models %}
-                                            <tr>
-                                                <th scope="row">{{ row.model }}</th>
+                                            <tr class="model-variant">
+                                                <th scope="row" title="{{ row.model }}" data-model-id="{{ row.model }}">{{ row.displayLabel() }}</th>
                                                 <td data-label="Квант">{{ row.quantLabel() }}</td>
                                                 {% if table.key == 'agent' %}
                                                     <td data-label="Движок">{% if row.engine is not null %}{{ row.engine }}{% else %}<span class="muted">—</span>{% endif %}</td>

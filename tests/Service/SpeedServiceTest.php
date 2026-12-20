@@ -9,6 +9,8 @@ use App\Dto\BenchmarkTest;
 use App\Dto\InferenceSample;
 use App\Dto\SpeedFilter;
 use App\Dto\SpeedSamplesResult;
+use App\ModelFamilies\ModelFamilyMatch;
+use App\ModelFamilies\ModelFamilyResolverInterface;
 use App\Parameters\ModelMetadata;
 use App\Parameters\ModelMetadataProviderInterface;
 use App\Parameters\ModelParametersProviderInterface;
@@ -37,7 +39,7 @@ final class SpeedServiceTest extends TestCase
             $this->sample('stats_requests', 'model-gamma', 'smoke-probe', $now, 600, 1000, 1.0),
             $this->sample('chat_history', 'model-delta', 'web-chat', $now, 31 * 86400, 50, 5.0),
         ]));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver(), new FakeModelMetadataProvider());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver(), new FakeModelMetadataProvider(), new FakeModelFamilyResolver());
 
         $report = $service->report(SpeedFilter::All, $now);
         $encoded = $report->jsonSerialize();
@@ -97,6 +99,7 @@ final class SpeedServiceTest extends TestCase
             new FakeModelParametersProvider(),
             new EngineLabelResolver(),
             new FakeModelMetadataProvider(),
+            new FakeModelFamilyResolver(),
         );
 
         $encoded = $service->report(SpeedFilter::Agent, $now)->jsonSerialize();
@@ -114,7 +117,7 @@ final class SpeedServiceTest extends TestCase
             $this->sample('stats_requests', 'many-requests-small-tokens', 'agent-cli', $now, 400, 10, 1.0),
             $this->sample('stats_requests', 'one-request-large-tokens', 'agent-cli', $now, 300, 5000, 10.0),
         ]));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver(), new FakeModelMetadataProvider());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver(), new FakeModelMetadataProvider(), new FakeModelFamilyResolver());
 
         $encoded = $service->report(SpeedFilter::All, $now)->jsonSerialize();
 
@@ -132,7 +135,7 @@ final class SpeedServiceTest extends TestCase
         $repository = new FakeSpeedRepository(SpeedSamplesResult::ok([
             $this->sample('stats_requests', 'model-alpha', 'agent-cli', $now, 600, 100, 2.0),
         ]));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver(), new FakeModelMetadataProvider());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver(), new FakeModelMetadataProvider(), new FakeModelFamilyResolver());
 
         $first = $service->report(SpeedFilter::Agent, $now);
         $second = $service->report(SpeedFilter::Agent, $now);
@@ -146,7 +149,7 @@ final class SpeedServiceTest extends TestCase
     {
         $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
         $repository = new FakeSpeedRepository(SpeedSamplesResult::failure('unavailable', 'ClickHouse is unavailable'));
-        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver(), new FakeModelMetadataProvider());
+        $service = new SpeedService($repository, new ClientClassifier(self::RULES), new ArrayAdapter(), new FakeBenchmarkProvider(), new FakeModelParametersProvider(), new EngineLabelResolver(), new FakeModelMetadataProvider(), new FakeModelFamilyResolver());
 
         $report = $service->report(SpeedFilter::All, $now);
 
@@ -177,6 +180,7 @@ final class SpeedServiceTest extends TestCase
             new FakeModelParametersProvider(),
             new EngineLabelResolver(),
             new FakeModelMetadataProvider(),
+            new FakeModelFamilyResolver(),
         );
 
         $first = $service->report(SpeedFilter::All, $now)->jsonSerialize();
@@ -197,6 +201,7 @@ final class SpeedServiceTest extends TestCase
             new FakeModelParametersProvider(),
             new EngineLabelResolver(),
             new FakeModelMetadataProvider(),
+            new FakeModelFamilyResolver(),
         )->report(SpeedFilter::All, $now);
 
         self::assertTrue($failing->ok);
@@ -218,6 +223,7 @@ final class SpeedServiceTest extends TestCase
             new FakeModelParametersProvider(['model-alpha' => 35.0]),
             new EngineLabelResolver(),
             new FakeModelMetadataProvider(),
+            new FakeModelFamilyResolver(),
         );
 
         $encoded = $service->report(SpeedFilter::All, $now)->jsonSerialize();
@@ -231,6 +237,7 @@ final class SpeedServiceTest extends TestCase
             new FakeModelParametersProvider([], true),
             new EngineLabelResolver(),
             new FakeModelMetadataProvider(),
+            new FakeModelFamilyResolver(),
         )->report(SpeedFilter::All, $now);
 
         self::assertTrue($failing->ok);
@@ -259,6 +266,7 @@ final class SpeedServiceTest extends TestCase
             new FakeModelParametersProvider(),
             new EngineLabelResolver(),
             $metadata,
+            new FakeModelFamilyResolver(),
         );
 
         $rows = [];
@@ -288,6 +296,7 @@ final class SpeedServiceTest extends TestCase
             new FakeModelParametersProvider(),
             new EngineLabelResolver(),
             new FakeModelMetadataProvider([], true),
+            new FakeModelFamilyResolver(),
         );
 
         $row = $service->report(SpeedFilter::Agent, $now)->models[0];
@@ -310,6 +319,11 @@ final class SpeedServiceTest extends TestCase
             'qwen4-chat-q8' => new ModelMetadata('Qwen4-35B-A3B', 'Qwen4', 'Q8_0', 'llama-server', 35.0),
             'other-base' => new ModelMetadata('Qwen3-Coder-Next', 'Qwen3', 'Q8_0', 'llama-server', 80.0),
         ]);
+        $families = new FakeModelFamilyResolver([
+            'qwen4-chat-q4' => new ModelFamilyMatch('Qwen4', '35B-A3B'),
+            'qwen4-chat-original' => new ModelFamilyMatch('Qwen4', '35B-A3B'),
+            'qwen4-chat-q8' => new ModelFamilyMatch('Qwen4', '35B-A3B'),
+        ]);
         $service = new SpeedService(
             $repository,
             new ClientClassifier(self::RULES),
@@ -318,6 +332,7 @@ final class SpeedServiceTest extends TestCase
             new FakeModelParametersProvider(),
             new EngineLabelResolver(),
             $metadata,
+            $families,
         );
 
         $report = $service->report(SpeedFilter::Chat, $now);
@@ -325,7 +340,7 @@ final class SpeedServiceTest extends TestCase
         $groups = $report->modelGroups();
 
         self::assertCount(2, $groups);
-        self::assertSame('Qwen4-35B-A3B', $groups[0]['baseModel']);
+        self::assertSame('Qwen4', $groups[0]['baseModel']);
         self::assertSame(['qwen4-chat-q4', 'qwen4-chat-original', 'qwen4-chat-q8'], array_map(
             static fn ($row): string => $row->model,
             $groups[0]['models'],
@@ -334,10 +349,13 @@ final class SpeedServiceTest extends TestCase
             static fn ($row): string => $row->quantLabel(),
             $groups[0]['models'],
         ));
-        self::assertSame('Qwen3-Coder-Next', $groups[1]['baseModel']);
+        self::assertSame('35B-A3B', $groups[0]['models'][0]->displayLabel());
+        self::assertSame('other-base', $groups[1]['baseModel']);
+        self::assertSame('—', $groups[1]['models'][0]->displayLabel());
         self::assertCount(1, $groups[1]['models']);
         self::assertCount(4, $encoded['models']);
-        self::assertSame('Qwen4-35B-A3B', $encoded['models'][0]['base_model']);
+        self::assertSame('Qwen4', $encoded['models'][0]['base_model']);
+        self::assertSame('35B-A3B', $encoded['models'][0]['variant_label']);
         self::assertSame('Q4_K_M', $encoded['models'][0]['quant']);
     }
 
@@ -435,16 +453,28 @@ final class FakeModelMetadataProvider implements ModelMetadataProviderInterface
 
         return $result;
     }
+}
 
-    public function findBaseModelsForModels(array $models): array
+final class FakeModelFamilyResolver implements ModelFamilyResolverInterface
+{
+    /**
+     * @param array<string, ModelFamilyMatch> $matches
+     */
+    public function __construct(
+        private readonly array $matches = [],
+        private readonly bool $fail = false,
+    ) {
+    }
+
+    public function resolveModelFamilies(array $sourcesByModel): array
     {
         if ($this->fail) {
-            throw new \RuntimeException('metadata source is unavailable');
+            throw new \RuntimeException('family dictionary is unavailable');
         }
 
-        $result = [];
-        foreach ($models as $model) {
-            $result[$model] = $this->metadata[$model]?->name ?? $model;
+        $result = array_fill_keys(array_keys($sourcesByModel), null);
+        foreach ($sourcesByModel as $model => $sources) {
+            $result[$model] = $this->matches[$model] ?? null;
         }
 
         return $result;

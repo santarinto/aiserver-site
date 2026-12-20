@@ -316,12 +316,19 @@ a {
 }
 
 .speed-table tbody tr.model-group th {
-    padding: 0.65rem 1rem;
+    padding: 0.8rem 1rem 0.5rem;
+    border-top: 2px solid var(--border);
     background: var(--bg);
     color: var(--text);
-    font-size: 0.9375rem;
+    font-size: 1rem;
     font-weight: 700;
+    letter-spacing: 0.01em;
     text-align: left;
+}
+
+.speed-table tbody tr.model-variant th[scope="row"] {
+    padding-left: 2rem;
+    font-weight: 500;
 }
 
 .speed-value {
@@ -385,6 +392,14 @@ a {
 
     .speed-table tbody th {
         padding: 0.5rem 1rem 0.25rem;
+    }
+
+    .speed-table tbody tr.model-group th {
+        padding: 0.65rem 1rem 0.4rem;
+    }
+
+    .speed-table tbody tr.model-variant th[scope="row"] {
+        padding-left: 2rem;
     }
 
     .speed-table td {
