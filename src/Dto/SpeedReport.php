@@ -45,6 +45,43 @@ final readonly class SpeedReport implements JsonSerializable
         return array_values($groups);
     }
 
+    public function fastestModel(string $period): ?SpeedModelRow
+    {
+        if (!in_array($period, self::PERIODS, true)) {
+            return null;
+        }
+
+        $leader = null;
+        $fastest = null;
+        foreach ($this->models as $row) {
+            $speed = ($row->periods[$period] ?? null)?->decodeTps;
+            if (null === $speed) {
+                continue;
+            }
+            if (null === $fastest || $speed > $fastest) {
+                $fastest = $speed;
+                $leader = $row;
+            }
+        }
+
+        return $leader;
+    }
+
+    public function mostRequestedModel(): ?SpeedModelRow
+    {
+        $leader = null;
+        $most = null;
+        foreach ($this->models as $row) {
+            $requests = $row->periods['all']->requests ?? 0;
+            if (null === $most || $requests > $most) {
+                $most = $requests;
+                $leader = $row;
+            }
+        }
+
+        return $leader;
+    }
+
     /**
      * @return array{status: string, generated_at: string, filter: string, periods: list<string>, models: list<array{model: string, periods: array<string, array{decode_tps: ?float, requests: int, tokens: int}>}>, errors: list<array{source: string, code: ?string, message: string}>}
      */

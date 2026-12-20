@@ -8,6 +8,11 @@
     --accent: #1f6feb;
     --ok-bg: #e3f5e9;
     --ok-text: #17633a;
+    --leader-24h-bg: #e6f5e8;
+    --leader-24h-accent: #4c9a63;
+    --leader-all-bg: #e3efff;
+    --leader-all-accent: #3f7fc4;
+    --trophy-color: #8a6400;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -20,6 +25,11 @@
         --accent: #6ea8fe;
         --ok-bg: #173524;
         --ok-text: #8ee0ab;
+        --leader-24h-bg: #1a3a27;
+        --leader-24h-accent: #6cc18a;
+        --leader-all-bg: #1a3149;
+        --leader-all-accent: #6ea8fe;
+        --trophy-color: #e0b84f;
     }
 }
 
@@ -322,6 +332,65 @@ a {
     font-size: 0.9375rem;
     font-weight: 700;
     text-align: left;
+}
+
+.speed-table tbody tr.leader--24h > * {
+    background: var(--leader-24h-bg);
+}
+
+.speed-table tbody tr.leader--all > * {
+    background: var(--leader-all-bg);
+}
+
+.speed-table tbody tr.leader--24h > :first-child {
+    box-shadow: inset 4px 0 0 var(--leader-24h-accent);
+}
+
+.speed-table tbody tr.leader--all > :first-child {
+    box-shadow: inset 4px 0 0 var(--leader-all-accent);
+}
+
+.model-name {
+    overflow-wrap: anywhere;
+}
+
+.model-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 0.35rem;
+}
+
+.leader-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: normal;
+}
+
+.leader-badge--24h {
+    border-color: var(--leader-24h-accent);
+}
+
+.leader-badge--all {
+    border-color: var(--leader-all-accent);
+}
+
+.leader-badge--trophy {
+    border-color: var(--trophy-color);
+    color: var(--trophy-color);
+}
+
+.leader-icon {
+    flex: none;
 }
 
 .speed-table td.modification-cell {

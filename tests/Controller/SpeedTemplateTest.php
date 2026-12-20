@@ -65,8 +65,74 @@ final class SpeedTemplateTest extends KernelTestCase
         self::assertStringContainsString('vision-language model', $html);
         self::assertStringNotContainsString('data-label="Квант"', $html);
         foreach (['agent-original', 'agent-q4', 'agent-q8', 'chat-original', 'chat-q4', 'chat-q8'] as $model) {
-            self::assertStringContainsString('<th scope="row">'.$model.'</th>', $html);
+            self::assertStringContainsString('<span class="model-name">'.$model.'</span>', $html);
         }
+        self::assertStringContainsString('class="leader leader--all has-most-requests"', $html);
+        self::assertStringContainsString('Лидер скорости за всё время и 24 часа', $html);
+        self::assertStringContainsString('leader-badge--trophy', $html);
+        self::assertStringNotContainsString('leader--24h', $html);
+    }
+
+    public function testHighlightsOnlyAgentLeadersWithPriorityAndAccessibleLabels(): void
+    {
+        self::bootKernel();
+        $twig = self::getContainer()->get('twig');
+
+        $now = new DateTimeImmutable('2026-12-20 12:00:00', new DateTimeZone('UTC'));
+        $rows = [
+            $this->row('fast-24h', 400.0, 300.0, 5),
+            $this->row('fast-all', 200.0, 500.0, 10),
+            $this->row('many-requests', 100.0, 150.0, 50),
+        ];
+
+        $html = $twig->render('speed/index.html.twig', [
+            'server_status' => new ServerStatus(ServerStatus::UNKNOWN, 'Статус неизвестен'),
+            'hardware' => new HardwareSummary(),
+            'disk_models' => [],
+            'tables' => [
+                [
+                    'key' => 'agent',
+                    'title' => 'Агентская разработка',
+                    'report' => new SpeedReport($now, SpeedFilter::Agent, $rows),
+                ],
+                [
+                    'key' => 'chat',
+                    'title' => 'Чат',
+                    'report' => new SpeedReport($now, SpeedFilter::Chat, $rows),
+                ],
+            ],
+            'periods' => SpeedReport::PERIODS,
+            'period_labels' => [
+                '1h' => '1 час',
+                '24h' => '24 часа',
+                '30d' => '30 дней',
+                'all' => 'Всё время',
+            ],
+        ]);
+
+        self::assertStringContainsString('class="leader leader--24h"', $html);
+        self::assertStringContainsString('class="leader leader--all"', $html);
+        self::assertStringContainsString('Лидер скорости за 24 часа', $html);
+        self::assertStringContainsString('Лидер скорости за всё время', $html);
+        self::assertStringContainsString('Больше всего запросов', $html);
+        self::assertStringContainsString('leader-icon--trophy', $html);
+        self::assertSame(1, substr_count($html, 'leader-badge--24h'));
+        self::assertSame(1, substr_count($html, 'leader-badge--all'));
+        self::assertSame(1, substr_count($html, 'leader-badge--trophy'));
+    }
+
+    private function row(string $model, float $decode24h, float $decodeAll, int $requests): SpeedModelRow
+    {
+        $periods = [];
+        foreach (SpeedReport::PERIODS as $period) {
+            $periods[$period] = match ($period) {
+                '24h' => new PeriodStats($decode24h, 1, (int) $decode24h),
+                'all' => new PeriodStats($decodeAll, $requests, (int) $decodeAll * $requests),
+                default => new PeriodStats(null, 0, 0),
+            };
+        }
+
+        return new SpeedModelRow($model, $periods);
     }
 
     /**

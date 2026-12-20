@@ -49,6 +49,14 @@
             </div>
 
             {% for table in tables %}
+                {% set leader24h = null %}
+                {% set leaderAll = null %}
+                {% set mostRequested = null %}
+                {% if table.key == 'agent' %}
+                    {% set leader24h = table.report.fastestModel('24h') %}
+                    {% set leaderAll = table.report.fastestModel('all') %}
+                    {% set mostRequested = table.report.mostRequestedModel() %}
+                {% endif %}
                 <section class="speed-section" aria-labelledby="speed-{{ table.key }}-title">
                     <h2 id="speed-{{ table.key }}-title">{{ table.title }}</h2>
 
@@ -83,8 +91,46 @@
                                             <th scope="rowgroup" colspan="{{ columnCount }}">{{ group.baseModel }}</th>
                                         </tr>
                                         {% for row in group.models %}
-                                            <tr>
-                                                <th scope="row">{{ row.model }}</th>
+                                            {% set isLeader24h = leader24h is not null and row.model == leader24h.model %}
+                                            {% set isLeaderAll = leaderAll is not null and row.model == leaderAll.model %}
+                                            {% set isMostRequested = mostRequested is not null and row.model == mostRequested.model %}
+                                            {% set rowClasses = [] %}
+                                            {% if isLeaderAll %}
+                                                {% set rowClasses = rowClasses|merge(['leader', 'leader--all']) %}
+                                            {% elseif isLeader24h %}
+                                                {% set rowClasses = rowClasses|merge(['leader', 'leader--24h']) %}
+                                            {% endif %}
+                                            {% if isMostRequested %}
+                                                {% set rowClasses = rowClasses|merge(['has-most-requests']) %}
+                                            {% endif %}
+                                            <tr{% if rowClasses is not empty %} class="{{ rowClasses|join(' ') }}"{% endif %}>
+                                                <th scope="row">
+                                                    <span class="model-name">{{ row.model }}</span>
+                                                    {% if isLeaderAll or isLeader24h or isMostRequested %}
+                                                        <span class="model-badges">
+                                                            {% if isLeaderAll %}
+                                                                <span class="leader-badge leader-badge--all">
+                                                                    <span class="visually-hidden">Статус: </span>
+                                                                    {{ isLeader24h ? 'Лидер скорости за всё время и 24 часа' : 'Лидер скорости за всё время' }}
+                                                                </span>
+                                                            {% elseif isLeader24h %}
+                                                                <span class="leader-badge leader-badge--24h">
+                                                                    <span class="visually-hidden">Статус: </span>
+                                                                    Лидер скорости за 24 часа
+                                                                </span>
+                                                            {% endif %}
+                                                            {% if isMostRequested %}
+                                                                <span class="leader-badge leader-badge--trophy">
+                                                                    <svg class="leader-icon leader-icon--trophy" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor">
+                                                                        <path d="M7 3h10v2h3v4a4 4 0 0 1-4 4h-.4A6 6 0 0 1 13 15.9V19h3v2H8v-2h3v-3.1A6 6 0 0 1 8.4 13H8a4 4 0 0 1-4-4V5h3V3Zm0 4H6v2a2 2 0 0 0 2 2V7H7Zm10 0v4a2 2 0 0 0 2-2V7h-2Z"/>
+                                                                    </svg>
+                                                                    <span class="visually-hidden">Статус: </span>
+                                                                    Больше всего запросов
+                                                                </span>
+                                                            {% endif %}
+                                                        </span>
+                                                    {% endif %}
+                                                </th>
                                                 <td data-label="Модификация" class="modification-cell">
                                                     <span class="modification-label">
                                                         {% for part in row.modificationLabelParts() %}
@@ -153,6 +199,9 @@
             <p class="note">
                 Верхняя таблица — агентская разработка, нижняя — чат; синтетические замеры и служебные проверки исключены.
                 Окна скользящие: 1 час, 24 часа, 30 дней, всё время.
+                В агентской таблице светло-зелёный фон и подпись отмечают лидера скорости за 24 часа,
+                светло-синий — лидера за всё время (при совпадении показывается светло-синий),
+                значок кубка — модель с наибольшим числом запросов.
                 «Тест 32k» — тёплая медиана decode на самом большом доступном контексте (приоритет 32k);
                 контекст указан рядом, прочерк означает отсутствие замера.
             </p>
