@@ -27,11 +27,23 @@ final class SpeedTemplateTest extends KernelTestCase
             'glossary' => [
                 'entries' => [
                     ['key' => 'VLM', 'label' => 'VLM', 'description' => 'vision-language model'],
-                    ['key' => 'Q4_K_M', 'label' => 'Q4_K_M', 'description' => 'K-квант 4 бит.'],
+                    [
+                        'key' => 'Q4_K_M',
+                        'label' => 'Q4_K_M',
+                        'description' => 'K-квант 4 бит.',
+                        'url' => 'https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md',
+                        'url_label' => 'llama.cpp: quantize',
+                    ],
                 ],
                 'lookup' => [
                     'VLM' => ['key' => 'VLM', 'label' => 'VLM', 'description' => 'vision-language model'],
-                    'Q4_K_M' => ['key' => 'Q4_K_M', 'label' => 'Q4_K_M', 'description' => 'K-квант 4 бит.'],
+                    'Q4_K_M' => [
+                        'key' => 'Q4_K_M',
+                        'label' => 'Q4_K_M',
+                        'description' => 'K-квант 4 бит.',
+                        'url' => 'https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md',
+                        'url_label' => 'llama.cpp: quantize',
+                    ],
                 ],
             ],
             'tables' => [
@@ -61,6 +73,7 @@ final class SpeedTemplateTest extends KernelTestCase
         self::assertStringNotContainsString('<th scope="col">Квант</th>', $html);
         self::assertSame(6, substr_count($html, '<span class="modification-quant">'));
         self::assertStringContainsString('<abbr title="K-квант 4 бит.">Q4_K_M</abbr>', $html);
+        self::assertStringContainsString('class="glossary-source" href="https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md"', $html);
         self::assertStringContainsString('id="glossary-title"', $html);
         self::assertStringContainsString('vision-language model', $html);
         self::assertStringNotContainsString('data-label="Квант"', $html);

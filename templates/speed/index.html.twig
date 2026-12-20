@@ -215,7 +215,12 @@
                                         {% for entry in terms.entries %}
                                             <tr>
                                                 <th scope="row">{{ entry.label }}</th>
-                                                <td data-label="Расшифровка">{{ entry.description }}</td>
+                                                <td data-label="Расшифровка">
+                                                    {{ entry.description }}
+                                                    {% if entry.url is defined and entry.url %}
+                                                        <a class="glossary-source" href="{{ entry.url }}" target="_blank" rel="noopener noreferrer">{{ entry.url_label|default(entry.url) }}</a>
+                                                    {% endif %}
+                                                </td>
                                             </tr>
                                         {% endfor %}
                                     </tbody>

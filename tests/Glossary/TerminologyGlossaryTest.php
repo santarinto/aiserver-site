@@ -28,12 +28,12 @@ final class TerminologyGlossaryTest extends TestCase
                 new SpeedModelRow('qwen4-35b-a3b', $periods, null, 35.0, null, 'UD-Q4_K_XL', 'Qwen4', '35B-A3B'),
                 new SpeedModelRow('nemotron', $periods, null, 120.0, null, 'IQ2_S', 'Nemotron-3.5', 'Super-VL-120B-A12B'),
                 new SpeedModelRow('gpt-oss-20b', $periods, null, 20.0, null, 'MXFP4', 'gpt-oss', '20B'),
+                new SpeedModelRow('custom-model', $periods, null, 1.0, null, 'CUSTOM_QUANT', 'Custom', '1B'),
             ],
         );
 
         $glossary = new TerminologyGlossary(new FakeQuantDictionarySource([
-            'UD-Q4_K_XL' => 'Unsloth Dynamic K-квант 4 бит, вариант XL из справочника.',
-            'IQ2_S' => 'i-quant 2 бит, вариант S из справочника.',
+            'CUSTOM_QUANT' => 'Описание произвольного кванта из speedbench.quants.',
         ]));
         $result = $glossary->forReports($report);
         $lookup = $result['lookup'];
@@ -50,16 +50,29 @@ final class TerminologyGlossaryTest extends TestCase
             'VLM (VL) — vision-language model: модель обрабатывает текст и изображения.',
             $lookup['VLM']['description'],
         );
+        self::assertStringContainsString('Unsloth Dynamic', $lookup['UD-Q4_K_XL']['description']);
+        self::assertStringContainsString('Unsloth AI', $lookup['UD-Q4_K_XL']['description']);
+        self::assertStringContainsString('Q — quantized', $lookup['UD-Q4_K_XL']['description']);
+        self::assertStringContainsString('XL — extra large', $lookup['UD-Q4_K_XL']['description']);
+        self::assertSame('https://unsloth.ai/', $lookup['UD-Q4_K_XL']['url']);
+        self::assertSame('unsloth.ai (Unsloth AI)', $lookup['UD-Q4_K_XL']['url_label']);
+        self::assertStringContainsString('i-quant', $lookup['IQ2_S']['description']);
+        self::assertStringContainsString('importance matrix', $lookup['IQ2_S']['description']);
+        self::assertStringContainsString('2 — номинально 2 бита на вес', $lookup['IQ2_S']['description']);
+        self::assertStringContainsString('S — small', $lookup['IQ2_S']['description']);
+        self::assertStringContainsString('2.74', $lookup['IQ2_S']['description']);
+        self::assertStringContainsString('lookup table', $lookup['IQ2_S']['description']);
         self::assertSame(
-            'Unsloth Dynamic K-квант 4 бит, вариант XL из справочника.',
-            $lookup['UD-Q4_K_XL']['description'],
-        );
-        self::assertSame(
-            'i-quant 2 бит, вариант S из справочника.',
-            $lookup['IQ2_S']['description'],
+            'https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md',
+            $lookup['IQ2_S']['url'],
         );
         self::assertStringContainsString('4-битный формат', $lookup['MXFP4']['description']);
         self::assertStringContainsString('E2M1', $lookup['MXFP4']['description']);
+        self::assertArrayNotHasKey('url', $lookup['MXFP4']);
+        self::assertSame(
+            'Описание произвольного кванта из speedbench.quants.',
+            $lookup['CUSTOM_QUANT']['description'],
+        );
         self::assertSame('20B — общее число параметров модели: 20 млрд.', $lookup['20B']['description']);
         self::assertArrayHasKey('120B', $lookup);
         self::assertArrayHasKey('A12B', $lookup);
