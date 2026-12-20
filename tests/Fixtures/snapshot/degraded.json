@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-20T04:00:00Z",
+  "status": "degraded",
+  "blocks": {
+    "engine": {
+      "status": "ok",
+      "fetched_at": "2026-12-20T03:59:59Z",
+      "errors": [],
+      "data": {
+        "model": "qwen4"
+      }
+    },
+    "gpus": {
+      "status": "stale",
+      "fetched_at": "2026-12-20T03:55:00Z",
+      "errors": [
+        {
+          "source": "status_api",
+          "code": "timeout",
+          "message": "Upstream timed out"
+        }
+      ],
+      "data": {
+        "cards": [
+          {
+            "name": "Quadro RTX 8000",
+            "used_gib": 30.25,
+            "total_gib": 48
+          }
+        ]
+      }
+    },
+    "roles": {
+      "status": "degraded",
+      "fetched_at": "2026-12-20T03:59:58Z",
+      "errors": [
+        {
+          "source": "v1_status",
+          "code": null,
+          "message": "capabilities missing"
+        }
+      ],
+      "data": {
+        "roles": []
+      }
+    },
+    "stats": {
+      "status": "unknown",
+      "fetched_at": null,
+      "errors": [
+        {
+          "source": "clickhouse",
+          "code": "not_configured",
+          "message": "Statistics source is not configured"
+        }
+      ],
+      "data": null
+    }
+  }
+}

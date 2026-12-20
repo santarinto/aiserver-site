@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-20T03:00:00Z",
+  "status": "ok",
+  "blocks": {
+    "engine": {
+      "status": "ok",
+      "fetched_at": "2026-12-20T02:59:58Z",
+      "errors": [],
+      "data": {
+        "model": "qwen4",
+        "quant": null,
+        "gpus": [
+          {
+            "name": "Quadro RTX 8000",
+            "used_gib": 31.5,
+            "total_gib": 48
+          }
+        ]
+      }
+    },
+    "benchmarks": {
+      "status": "ok",
+      "fetched_at": "2026-12-20T02:55:00Z",
+      "errors": [],
+      "data": {
+        "rows": []
+      }
+    }
+  }
+}
